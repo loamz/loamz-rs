@@ -32,9 +32,11 @@ pub fn parse_deep_object(prefix: &str, value: &serde_json::Value) -> Vec<(String
 }
 
 pub mod agents_api;
+pub mod audio_api;
 pub mod files_api;
 pub mod governance_api;
 pub mod knowledge_api;
+pub mod marketplace_api;
 pub mod mcp_api;
 pub mod skills_api;
 pub mod threads_api;

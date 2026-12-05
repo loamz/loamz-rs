@@ -399,6 +399,187 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/audio/realtime-sessions:
+    post:
+      tags:
+      - audio
+      summary: A short-lived key for the browser's own live voice session with the provider, so it never holds the server's key.
+      operationId: audio_realtime_session
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Optional.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSession'
+        required: true
+      responses:
+        '200':
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RealtimeSession'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The speech provider refused or could not be reached.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/audio/speech:
+    post:
+      tags:
+      - audio
+      summary: Speaks a text, streamed back as audio.
+      operationId: audio_speak
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Speak'
+        required: true
+      responses:
+        '200':
+          description: The audio, in the format asked for.
+          content:
+            application/octet-stream:
+              schema:
+                type: array
+                items:
+                  type: integer
+                  format: int32
+                  minimum: 0
+        '400':
+          description: No text, too long, or an unknown format.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The speech provider refused or could not be reached.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/audio/transcriptions:
+    post:
+      tags:
+      - audio
+      summary: Turns a recording into text.
+      operationId: audio_transcribe
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: filename
+        in: query
+        description: The recording's file name; its extension tells the provider the format (`webm`, `mp3`, `wav`, `m4a`).
+        required: false
+        schema:
+          type: string
+      - name: model
+        in: query
+        description: A speech-to-text model of the provider, instead of the server's default.
+        required: false
+        schema:
+          type: string
+      - name: language
+        in: query
+        description: The language spoken, as a two-letter code.
+        required: false
+        schema:
+          type: string
+      - name: prompt
+        in: query
+        description: Words likely to be said, so names and terms are spelled right.
+        required: false
+        schema:
+          type: string
+      requestBody:
+        description: The recording's bytes, at most 25 MiB.
+        content:
+          application/octet-stream:
+            schema:
+              type: array
+              items:
+                type: integer
+                format: int32
+                minimum: 0
+        required: true
+      responses:
+        '200':
+          description: What was said.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Transcript'
+        '400':
+          description: The recording is empty, too large or not a format the provider reads.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The speech provider refused or could not be reached.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/audit:
     get:
       tags:
@@ -1277,6 +1458,257 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '404':
           description: No such file.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/marketplace:
+    get:
+      tags:
+      - marketplace
+      summary: The catalog, narrowed by kind, category or words. Skills come without their full instructions.
+      operationId: marketplace_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/Kind'
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        description: Words in the name, tagline or description.
+        required: false
+        schema:
+          type: string
+      - name: sort
+        in: query
+        description: '`recommended` (the order of the catalog), `newest` or `name`.'
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The listings and the categories of the catalog.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/marketplace/{item}:
+    get:
+      tags:
+      - marketplace
+      summary: One listing, with a skill's full instructions.
+      operationId: marketplace_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: item
+        in: path
+        description: The id of a listing.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The listing.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such listing, or the workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/me/installs:
+    get:
+      tags:
+      - marketplace
+      summary: What the person has switched on, in the order they added it.
+      operationId: installs_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The installs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InstalledList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/me/installs/{item}:
+    put:
+      tags:
+      - marketplace
+      summary: Switches an item on with the person's choices. A plugin adds what it bundles with the safe starting choices.
+      operationId: installs_put
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: item
+        in: path
+        description: The id of a listing.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Optional.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewInstall'
+        required: true
+      responses:
+        '200':
+          description: The install.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Installed'
+        '400':
+          description: The item needs a connected account first, or the body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such listing, or the workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - marketplace
+      summary: Takes an item away.
+      operationId: installs_remove
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: item
+        in: path
+        description: The id of a listing.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The person has not added that item, or the workspace is not theirs.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      tags:
+      - marketplace
+      summary: Switches an added item on or off, or changes what it may do, without adding it again.
+      operationId: installs_change
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: item
+        in: path
+        description: The id of a listing.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InstallChange'
+        required: true
+      responses:
+        '200':
+          description: The install now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Installed'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The person has not added that item, or the workspace is not theirs.
           content:
             application/problem+json:
               schema:
@@ -3016,6 +3448,20 @@ components:
           items:
             $ref: '#/components/schemas/WindowView'
           description: Every window, shortest first.
+    Catalog:
+      type: object
+      required:
+      - items
+      - categories
+      properties:
+        categories:
+          type: array
+          items:
+            type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Listing'
     CatalogList:
       type: object
       required:
@@ -3035,6 +3481,13 @@ components:
           type: string
         name:
           type: string
+    Choice:
+      type: string
+      description: What the person allows for a group.
+      enum:
+      - allow
+      - ask
+      - block
     CollectionView:
       type: object
       required:
@@ -3189,6 +3642,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/FileEntry'
+    Group:
+      type: string
+      description: What one group of an item's abilities covers.
+      enum:
+      - read
+      - write
+      - delete
     IdentityView:
       type: object
       required:
@@ -3292,6 +3752,71 @@ components:
             type: integer
             format: int32
             minimum: 0
+    InstallChange:
+      type: object
+      properties:
+        enabled:
+          type:
+          - boolean
+          - 'null'
+        permissions:
+          type:
+          - object
+          - 'null'
+          description: Groups to change; the others keep their choice.
+          additionalProperties:
+            $ref: '#/components/schemas/Choice'
+          propertyNames:
+            type: string
+            description: What one group of an item's abilities covers.
+            enum:
+            - read
+            - write
+            - delete
+    Installed:
+      type: object
+      required:
+      - id
+      - permissions
+      - enabled
+      - added_ms
+      properties:
+        added_ms:
+          type: integer
+          format: int64
+        enabled:
+          type: boolean
+        id:
+          type: string
+          description: The id of the listing.
+        permissions:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/Choice'
+          propertyNames:
+            type: string
+            description: What one group of an item's abilities covers.
+            enum:
+            - read
+            - write
+            - delete
+    InstalledList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Installed'
+    Kind:
+      type: string
+      enum:
+      - skill
+      - tool
+      - connector
+      - agent
+      - plugin
     LeftOut:
       type: object
       description: A file an import did not index, and why.
@@ -3303,6 +3828,115 @@ components:
           type: string
         reason:
           type: string
+    Listing:
+      type: object
+      required:
+      - id
+      - kind
+      - name
+      - tagline
+      - description
+      - icon
+      - category
+      - publisher
+      - trust
+      - permissions
+      - data_seen_by
+      - tools
+      - includes
+      - provides
+      - wants
+      - agent_name
+      - role
+      - instructions
+      - version
+      - added_at
+      properties:
+        added_at:
+          type: string
+        agent_name:
+          type: string
+          description: 'For an agent template: the name its form is filled with.'
+        category:
+          type: string
+        checked_on:
+          type:
+          - string
+          - 'null'
+          description: When the vendor's own documentation was last read for this entry.
+        data_seen_by:
+          type: array
+          items:
+            type: string
+          description: Who sees the data the item handles.
+        description:
+          type: string
+        icon:
+          type: string
+        icon_url:
+          type:
+          - string
+          - 'null'
+        id:
+          type: string
+        includes:
+          type: array
+          items:
+            type: string
+          description: 'For a plugin: the ids it bundles. Adding it adds them together.'
+        instructions:
+          type: string
+          description: For an agent template its standing instructions; for a skill its full instructions (left out of the list, in the single listing).
+        kind:
+          $ref: '#/components/schemas/Kind'
+        mcp_url:
+          type:
+          - string
+          - 'null'
+          description: 'For a connector: the vendor-hosted MCP server it connects to.'
+        name:
+          type: string
+        needs:
+          type:
+          - string
+          - 'null'
+          description: What must be connected first, like `oauth:google`.
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/Permission'
+        provides:
+          type: array
+          items:
+            type: string
+          description: What it lets an agent do in plain words (`email`, `calendar`, ...), so a template can ask for a capability.
+        publisher:
+          type: string
+        publisher_url:
+          type:
+          - string
+          - 'null'
+        role:
+          type: string
+          description: 'For an agent template: its one-line job.'
+        tagline:
+          type: string
+        tools:
+          type: object
+          description: Which group each of the server's tools belongs to; a tool not listed counts as `write`.
+          additionalProperties:
+            $ref: '#/components/schemas/Group'
+          propertyNames:
+            type: string
+        trust:
+          $ref: '#/components/schemas/Trust'
+        version:
+          type: string
+        wants:
+          type: array
+          items:
+            type: string
+          description: 'For an agent template: the capabilities it works best with.'
     McpConnection:
       type: object
       required:
@@ -3466,6 +4100,21 @@ components:
         token:
           type: string
           description: 'The token of a Data service principal of this workspace (`lsp_…`). It is write-only: nothing ever shows it again.'
+    NewInstall:
+      type: object
+      properties:
+        permissions:
+          type: object
+          description: The person's choices; a group left out starts as the listing says.
+          additionalProperties:
+            $ref: '#/components/schemas/Choice'
+          propertyNames:
+            type: string
+            description: What one group of an item's abilities covers.
+            enum:
+            - read
+            - write
+            - delete
     NewMcpConnection:
       type: object
       required:
@@ -3490,6 +4139,17 @@ components:
       properties:
         text:
           type: string
+    NewSession:
+      type: object
+      properties:
+        model:
+          type:
+          - string
+          - 'null'
+        voice:
+          type:
+          - string
+          - 'null'
     NewSpace:
       type: object
       required:
@@ -3543,6 +4203,21 @@ components:
           type: string
         text:
           type: string
+    Permission:
+      type: object
+      required:
+      - group
+      - label
+      - default
+      properties:
+        default:
+          $ref: '#/components/schemas/Choice'
+          description: What the group starts as.
+        group:
+          $ref: '#/components/schemas/Group'
+        label:
+          type: string
+          description: What the group lets the item do, in plain words.
     PinnedAgent:
       type: object
       description: 'An agent as it is pinned by an approval: what an admin should read before approving.'
@@ -3639,6 +4314,22 @@ components:
         question:
           type: string
       additionalProperties: false
+    RealtimeSession:
+      type: object
+      required:
+      - client_secret
+      - expires_at
+      - model
+      properties:
+        client_secret:
+          type: string
+          description: Used once by the browser to open its live voice session with the provider; it expires soon.
+        expires_at:
+          type: integer
+          format: int64
+          description: When the secret expires, in seconds since 1970.
+        model:
+          type: string
     Rename:
       type: object
       description: What to rename a thread to.
@@ -3799,6 +4490,32 @@ components:
         role:
           type: string
           description: '`admin`, `member` or `viewer`.'
+    Speak:
+      type: object
+      required:
+      - text
+      properties:
+        format:
+          type:
+          - string
+          - 'null'
+          description: '`mp3` (the default), `opus`, `aac`, `flac`, `wav` or `pcm`.'
+        model:
+          type:
+          - string
+          - 'null'
+        style:
+          type:
+          - string
+          - 'null'
+          description: A style to speak in, for models that take one.
+        text:
+          type: string
+          description: What to say, at most 4096 characters.
+        voice:
+          type:
+          - string
+          - 'null'
     StandingView:
       type: object
       required:
@@ -4083,6 +4800,13 @@ components:
         kind:
           type: string
           description: What happened, in a few words (`order.created`).
+    Transcript:
+      type: object
+      required:
+      - text
+      properties:
+        text:
+          type: string
     Triggers:
       type: object
       required:
@@ -4093,6 +4817,12 @@ components:
           items:
             type: string
           description: The topics whose messages start a run of the workflow.
+    Trust:
+      type: string
+      enum:
+      - verified
+      - publisher
+      - community
     Verified:
       type: object
       required:
