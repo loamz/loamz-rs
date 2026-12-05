@@ -1,0 +1,18 @@
+[package]
+name = "loamz-agents"
+description = "Loamz agents REST API client"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+loamz-core.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+async-stream = "0.3"
+eventsource-stream = "0.2.3"

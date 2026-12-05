@@ -1,0 +1,4262 @@
+openapi: 3.1.0
+info:
+  title: Loamz Agents
+  description: Agents that act for a person on governed data. Every call carries a Keycloak bearer token for the audience `loamz-agents`. Errors are RFC 9457 problem documents. A caller who may not see a thing is told it does not exist (404).
+  version: 1.0.0
+paths:
+  /api/v1/me:
+    get:
+      tags:
+      - workspaces
+      summary: Who the caller is.
+      operationId: me_get
+      responses:
+        '200':
+          description: The caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces:
+    get:
+      tags:
+      - workspaces
+      summary: The caller's workspaces (a server without Loamz Data).
+      operationId: workspaces_list
+      responses:
+        '200':
+          description: The workspaces.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: This server's workspaces are Loamz Data's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - workspaces
+      summary: Create a workspace; the caller is its admin. Only the installation's admins.
+      operationId: workspaces_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSpace'
+        required: true
+      responses:
+        '201':
+          description: The workspace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceView'
+        '400':
+          description: The name is not valid, or the caller may not create workspaces.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: This server's workspaces are Loamz Data's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The name is taken.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}:
+    get:
+      tags:
+      - workspaces
+      summary: One workspace and the caller's role in it (a server without Loamz Data).
+      operationId: workspaces_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The workspace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SpaceView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The caller is not in it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/agents:
+    get:
+      tags:
+      - agents
+      summary: 'The agents of the workspace: the ones the caller made and the ones published to everyone.'
+      operationId: agents_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The agents, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - agents
+      summary: Make an agent. Its first version is saved but not published.
+      operationId: agents_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAgent'
+        required: true
+      responses:
+        '201':
+          description: The agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentView'
+        '400':
+          description: The body is not valid, or the caller may only read in this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The name is taken in this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/agents/{id}:
+    get:
+      tags:
+      - agents
+      summary: An agent and its versions.
+      operationId: agents_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The agent's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The agent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentDetail'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - agents
+      summary: Save a new version of an agent. Only the person who made it can; nothing changes for the workspace until it is published.
+      operationId: agents_save_version
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The agent's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentDefinition'
+        required: true
+      responses:
+        '200':
+          description: The number of the new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedAgentVersion'
+        '400':
+          description: The body is not valid, or the agent is not the caller's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - agents
+      summary: Delete an agent with its versions. The agent's owner or a workspace admin. Conversations that used it stay, with the plain assistant.
+      operationId: agents_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The agent's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: The caller may not delete it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/agents/{id}/publish:
+    post:
+      tags:
+      - agents
+      summary: Publish a version for the workspace to talk to, or with version 0 take the agent back. The agent's owner or a workspace admin.
+      operationId: agents_publish
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The agent's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishAgent'
+        required: true
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: There is no such version, or the caller may not publish.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/approvals:
+    get:
+      tags:
+      - workflows
+      summary: 'The steps waiting for the caller to decide: in runs they started and in workflows they made.'
+      operationId: approvals_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The waiting steps, oldest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WaitingList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/audit:
+    get:
+      tags:
+      - governance
+      summary: The workspace's audit trail, oldest first. Admins only.
+      operationId: audit_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        description: Entries after this number (0 for the first page).
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: limit
+        in: query
+        description: How many to return, at most 500; 100 when not given.
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EntryList'
+        '400':
+          description: The page is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person administers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/audit/verify:
+    get:
+      tags:
+      - governance
+      summary: 'Checks the whole chain: no entry altered, removed or inserted. Admins only.'
+      operationId: audit_verify
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Whether the chain is whole.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verified'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person administers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/budget:
+    get:
+      tags:
+      - governance
+      summary: What the workspace may spend and what it has spent.
+      operationId: budget_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/budget/{window}:
+    put:
+      tags:
+      - governance
+      summary: Sets or takes away the workspace's limit over one window. Admins only.
+      operationId: budget_set
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: window
+        in: path
+        description: '`5h`, `week` (7 days) or `month` (30 days).'
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewBudget'
+        required: true
+      responses:
+        '200':
+          description: The budget now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetView'
+        '400':
+          description: The limit is not a positive number.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such window, or the workspace is not one the person administers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/catalogs:
+    get:
+      tags:
+      - agents
+      summary: The catalogs of Loamz Data the caller can see, which an agent may be given. None on a server without Data.
+      operationId: catalogs_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The catalogs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Loamz Data is not reachable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/collections:
+    get:
+      tags:
+      - knowledge
+      operationId: collections_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Collections by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CollectionView'
+        '404':
+          description: Workspace not found.
+    post:
+      tags:
+      - knowledge
+      operationId: collections_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCollection'
+        required: true
+      responses:
+        '201':
+          description: The collection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CollectionView'
+        '404':
+          description: Workspace not found.
+        '409':
+          description: Name already in use.
+  /api/v1/workspaces/{ws}/collections/{id}:
+    delete:
+      tags:
+      - knowledge
+      operationId: collections_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          description: Collection not found.
+  /api/v1/workspaces/{ws}/collections/{id}/documents:
+    get:
+      tags:
+      - knowledge
+      operationId: collections_list_documents
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Visible documents.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DocumentView'
+        '404':
+          description: Collection not found.
+    post:
+      tags:
+      - knowledge
+      operationId: collections_add_document
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewDocument'
+        required: true
+      responses:
+        '201':
+          description: The indexed document.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentView'
+        '404':
+          description: Collection not found.
+  /api/v1/workspaces/{ws}/collections/{id}/documents/{doc}:
+    delete:
+      tags:
+      - knowledge
+      operationId: collections_delete_document
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: doc
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '404':
+          description: Document not found.
+  /api/v1/workspaces/{ws}/collections/{id}/import:
+    post:
+      tags:
+      - knowledge
+      summary: 'Start indexing the files of a volume folder: text and Markdown, and with a document reader PDF, Office, OpenDocument, HTML, CSV, JSON and images.'
+      description: At most 2000 files of 20 MiB each. The answer is the job; ask for it to see how far it has got. A file that cannot be read is left out and named; the others are indexed. A file whose text has not changed is not indexed again.
+      operationId: collections_import
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Import'
+        required: true
+      responses:
+        '202':
+          description: The import has started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportView'
+        '404':
+          description: Collection or volume not found.
+        '409':
+          description: The collection is already being imported into.
+        '503':
+          description: Data is not reachable.
+  /api/v1/workspaces/{ws}/collections/{id}/imports:
+    get:
+      tags:
+      - knowledge
+      summary: The collection's latest imports, newest first. For its owner.
+      operationId: collections_list_imports
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The imports.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImportView'
+        '404':
+          description: Collection not found.
+  /api/v1/workspaces/{ws}/collections/{id}/imports/{import}:
+    get:
+      tags:
+      - knowledge
+      summary: How far one import has got. For the collection's owner.
+      operationId: collections_get_import
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: import
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The import.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportView'
+        '404':
+          description: No such import.
+  /api/v1/workspaces/{ws}/collections/{id}/search:
+    post:
+      tags:
+      - knowledge
+      operationId: collections_search
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Question'
+        required: true
+      responses:
+        '200':
+          description: Ranked passages.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PassageView'
+        '404':
+          description: Collection not found.
+  /api/v1/workspaces/{ws}/connections:
+    get:
+      tags:
+      - mcp
+      operationId: connections_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Workspace connections.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/McpConnection'
+        '401':
+          description: Sign in required.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Workspace not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - mcp
+      operationId: connections_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMcpConnection'
+        required: true
+      responses:
+        '201':
+          description: Connection created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/McpConnection'
+        '400':
+          description: Invalid connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Name in use.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: Vault unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/connections/{id}:
+    delete:
+      tags:
+      - mcp
+      operationId: connections_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Connection deleted.
+        '404':
+          description: Connection not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/connections/{id}/test:
+    post:
+      tags:
+      - mcp
+      operationId: connections_test
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Connection answers.
+        '404':
+          description: Connection not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: MCP server unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/connections/{id}/tools:
+    get:
+      tags:
+      - mcp
+      operationId: connections_tools
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Tools currently offered.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/McpTool'
+        '404':
+          description: Connection not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: MCP server unavailable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/erasures:
+    post:
+      tags:
+      - governance
+      summary: 'Erase a person from the workspace: what they said goes, what the workspace keeps loses their name. Admins, or the person themselves.'
+      description: 'Cannot be undone. Run records keep their token counts, and the audit trail is not rewritten. If one of their conversations is still being answered it is told to stop and the answer is 409: ask again.'
+      operationId: erasures_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EraseRequest'
+        required: true
+      responses:
+        '200':
+          description: Erased.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EraseReport'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The person may not erase that subject here.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Something of theirs is still running; it was told to stop.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/files/{volume}:
+    get:
+      tags:
+      - files
+      summary: The files of a volume (a server without Loamz Data).
+      operationId: files_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: volume
+        in: path
+        description: The volume's name.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such volume, or this server keeps no files.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/files/{volume}/{path}:
+    get:
+      tags:
+      - files
+      summary: A file's bytes, as a download.
+      operationId: files_read
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: volume
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: From the volume's root; may have `/` between parts.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: array
+                items:
+                  type: integer
+                  format: int32
+                  minimum: 0
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such file.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - files
+      summary: Write a file (at most 20 MiB), replacing one of the same name. Members.
+      operationId: files_write
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: volume
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: From the volume's root; may have `/` between parts.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/octet-stream:
+            schema:
+              type: array
+              items:
+                type: integer
+                format: int32
+                minimum: 0
+        required: true
+      responses:
+        '204':
+          description: Written.
+        '400':
+          description: The path is not valid, or the caller may only read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: This server keeps no files.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: The workspace's file storage is full.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - files
+      summary: Delete a file. Members.
+      operationId: files_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: volume
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: path
+        in: path
+        description: From the volume's root; may have `/` between parts.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: The caller may only read.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: No such file.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/members:
+    get:
+      tags:
+      - workspaces
+      summary: Who is in the workspace. Admins.
+      operationId: members_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not the caller's to see.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/members/{subject}:
+    put:
+      tags:
+      - workspaces
+      summary: Add a person or change their role. Admins.
+      operationId: members_set
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subject
+        in: path
+        description: The person's subject, as their token says it (`GET /me`).
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MemberRole'
+        required: true
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The role or subject is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not the caller's to change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: It would leave no admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - workspaces
+      summary: Take a person out of the workspace. Admins.
+      operationId: members_remove
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subject
+        in: path
+        description: The person's subject, as their token says it (`GET /me`).
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Not the caller's to change, or not a member.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: It would leave no admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/skills:
+    get:
+      tags:
+      - skills
+      operationId: skills_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Built-in and visible workspace skills.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Workspace is not visible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - skills
+      operationId: skills_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillMarkdown'
+        required: true
+      responses:
+        '201':
+          description: An unpublished first version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillDetail'
+        '400':
+          description: Invalid skill Markdown.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Workspace or action is not visible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The name is already in use.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/skills/{name}:
+    get:
+      tags:
+      - skills
+      operationId: skills_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The latest visible version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillDetail'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The skill is not visible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - skills
+      operationId: skills_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Skill deleted.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The skill is not owned by the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/skills/{name}/published:
+    put:
+      tags:
+      - skills
+      operationId: skills_publish
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishSkill'
+        required: true
+      responses:
+        '204':
+          description: Publication changed.
+        '400':
+          description: Invalid request.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The skill or version is not available to the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/skills/{name}/versions:
+    post:
+      tags:
+      - skills
+      operationId: skills_save_version
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SkillMarkdown'
+        required: true
+      responses:
+        '201':
+          description: An unpublished version was saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedSkillVersion'
+        '400':
+          description: Invalid skill Markdown.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The skill is not owned by the caller.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/skills/{name}/versions/{version}:
+    get:
+      tags:
+      - skills
+      operationId: skills_get_version
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: name
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: The requested version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SkillDetail'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The version is not visible.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/standing:
+    get:
+      tags:
+      - workspaces
+      summary: What the caller is in the workspace, with or without Loamz Data.
+      operationId: workspaces_standing
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The caller's role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StandingView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The caller is not in it.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/threads:
+    get:
+      tags:
+      - threads
+      summary: The person's conversations in the workspace.
+      operationId: threads_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The threads.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - threads
+      summary: Start a conversation, with the plain assistant or with an agent of the workspace.
+      operationId: threads_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Optional.
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewThread'
+        required: true
+      responses:
+        '201':
+          description: The new, empty thread.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadView'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to, or the agent is not visible to them.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/threads/{id}:
+    get:
+      tags:
+      - threads
+      summary: A conversation and everything said in it, including what the tools answered.
+      operationId: threads_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The thread.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThreadDetail'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - threads
+      summary: 'Deletes a conversation: what was said, and the files it made. The tokens it used stay counted.'
+      operationId: threads_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: It is still being answered; it was told to stop. Ask again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      tags:
+      - threads
+      summary: Renames a conversation.
+      operationId: threads_rename
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Rename'
+        required: true
+      responses:
+        '204':
+          description: Renamed.
+        '400':
+          description: The title is empty or too long.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/threads/{id}/messages:
+    post:
+      tags:
+      - threads
+      summary: Say something in a conversation; the answer streams back.
+      description: The answer is a server-sent event stream of `run.started`, `message.delta`, `tool.started` and `tool.finished`, and then `run.completed` or `run.failed` (see StreamEvent). The answer and what the tools returned are kept in the thread even if the client disconnects. A thread answers one message at a time. An agent reads data as the person and only in the catalogs it was given.
+      operationId: threads_send_message
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewMessage'
+        required: true
+      responses:
+        '200':
+          description: The stream of the run.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/StreamEvent'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The thread is still answering the last message, or its agent is gone or not published.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: The workspace has used what its budget allows.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/threads/{id}/runs/{run}/events:
+    get:
+      tags:
+      - threads
+      summary: 'A run''s events again, or the rest of them: the stream a message gave, from where a client stopped.'
+      description: The same server-sent events as the stream a message gives, read from what was written down; it ends with the event that ends the run. Pass `after` (or the `Last-Event-ID` header) to carry on from the last event seen.
+      operationId: threads_run_events
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      - name: run
+        in: path
+        description: The run's id (the first event of the stream, `run.started`, says it).
+        required: true
+        schema:
+          type: string
+      - name: after
+        in: query
+        description: Only events after this number; each event's `id` is its number. Left out, from the start.
+        required: false
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: The stream of the run.
+          content:
+            text/event-stream:
+              schema:
+                $ref: '#/components/schemas/StreamEvent'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/threads/{id}/stop:
+    post:
+      tags:
+      - threads
+      summary: Stop the answer that is being written.
+      operationId: threads_stop
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The thread's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Stopped; the run ends as failed with the reason `stopped`.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Nothing is being answered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/tools:
+    get:
+      tags:
+      - agents
+      summary: The tools an agent can be given.
+      operationId: tools_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The tools.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ToolList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/topics/{topic}/messages:
+    post:
+      tags:
+      - topics
+      summary: Publish a message to a topic. Every workflow that listens to it starts a run.
+      operationId: topics_publish
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: topic
+        in: path
+        description: 'The topic''s name: 1 to 128 letters, digits and `.` `-` `_` `:`.'
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicMessage'
+        required: true
+      responses:
+        '202':
+          description: Written for each listener; they are handled shortly.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Published'
+        '400':
+          description: The topic or the body is not valid, or the caller may only read in this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflow-identity:
+    get:
+      tags:
+      - governance
+      summary: Whether the workspace's workflows can read data.
+      operationId: workflow_identity_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Whether an identity is set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - governance
+      summary: Give the workspace's workflows a Data service principal to read as, replacing any earlier. Admins only.
+      operationId: workflow_identity_set
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewIdentity'
+        required: true
+      responses:
+        '200':
+          description: Set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentityView'
+        '400':
+          description: Data does not accept the token for this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person administers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The vault or Data is not reachable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - governance
+      summary: 'Take the identity away: workflows read nothing again. Admins only.'
+      operationId: workflow_identity_clear
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Gone.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person administers.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflow-runs:
+    get:
+      tags:
+      - workflows
+      summary: The caller's runs, newest first.
+      operationId: workflow_runs_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflow-runs/{run}:
+    get:
+      tags:
+      - workflows
+      summary: A run and where each of its steps has got to. The person who started it, and the workflow's owner.
+      operationId: workflow_runs_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: run
+        in: path
+        description: The run's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflow-runs/{run}/cancel:
+    post:
+      tags:
+      - workflows
+      summary: 'Cancel a run that is going: its steps that have not ended are skipped.'
+      operationId: workflow_runs_cancel
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: run
+        in: path
+        description: The run's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Cancelled.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not the person's, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The run is over already.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflow-runs/{run}/steps/{step}/decision:
+    post:
+      tags:
+      - workflows
+      summary: Approve or refuse a step that waits. A refusal fails the step and everything after it is skipped.
+      operationId: approvals_decide
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: run
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: step
+        in: path
+        description: The step's id in the workflow.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decision'
+        required: true
+      responses:
+        '204':
+          description: Decided.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The run is not one the person may decide in, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The step is not waiting.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows:
+    get:
+      tags:
+      - workflows
+      summary: 'The workflows of the workspace: the ones the caller made and the ones published.'
+      operationId: workflows_list
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The workflows, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    post:
+      tags:
+      - workflows
+      summary: Make a workflow. Its first version is saved but not published.
+      operationId: workflows_create
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewWorkflow'
+        required: true
+      responses:
+        '201':
+          description: The workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowView'
+        '400':
+          description: The definition cannot run, or the caller may only read in this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person belongs to.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The name is taken in this workspace.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows/{id}:
+    get:
+      tags:
+      - workflows
+      summary: A workflow and the definition people run.
+      operationId: workflows_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowDetail'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - workflows
+      summary: Save a new version. Only the person who made the workflow can; nothing changes for the workspace until it is published.
+      operationId: workflows_save_version
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewVersion'
+        required: true
+      responses:
+        '200':
+          description: The number of the new version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedWorkflowVersion'
+        '400':
+          description: The definition cannot run, or the workflow is not the caller's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - workflows
+      summary: Delete a workflow and its versions. Runs that started stay and finish. Only the person who made it.
+      operationId: workflows_delete
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: The workflow is not the caller's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows/{id}/publish:
+    post:
+      tags:
+      - workflows
+      summary: Publish a version for the workspace to run, or with version 0 take the workflow back. Only the person who made it.
+      operationId: workflows_publish
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublishWorkflow'
+        required: true
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: There is no such version, or the workflow is not the caller's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows/{id}/runs:
+    post:
+      tags:
+      - workflows
+      summary: Start a run of the published version (the owner may run a version not yet published).
+      operationId: workflows_start_run
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartRun'
+        required: true
+      responses:
+        '201':
+          description: The run, with every step pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RunView'
+        '400':
+          description: The body is not valid.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The workflow is not published.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows/{id}/triggers:
+    get:
+      tags:
+      - workflows
+      summary: The topics that start this workflow.
+      operationId: workflows_triggers_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The topics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Triggers'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - workflows
+      summary: Set the topics that start this workflow, replacing the list. Only the person who made it.
+      operationId: workflows_triggers_set
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Triggers'
+        required: true
+      responses:
+        '200':
+          description: The topics now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Triggers'
+        '400':
+          description: A topic is not valid, there are too many, or the workflow is not the caller's.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/workflows/{id}/versions/{version}/data-access:
+    get:
+      tags:
+      - governance
+      summary: Whether a version of a workflow may read data, and with which agents.
+      operationId: workflow_data_access_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        description: The version of the workflow.
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataAccessView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: It is not visible to the person, or does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: An agent of the workflow is gone.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    put:
+      tags:
+      - governance
+      summary: Let this version of a workflow read as the workspace's identity, pinning its agents as they are now. Admins only.
+      operationId: workflow_data_access_approve
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        description: The version of the workflow.
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '200':
+          description: Approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataAccessView'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The person does not administer the workspace, or it does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: An agent of the workflow is gone.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - governance
+      summary: Stop this version of a workflow reading data. Admins only.
+      operationId: workflow_data_access_revoke
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The workflow's id.
+        required: true
+        schema:
+          type: string
+      - name: version
+        in: path
+        description: The version of the workflow.
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The person does not administer the workspace, or it does not exist.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    AgentDefinition:
+      type: object
+      description: The definition of a version.
+      required:
+      - instructions
+      properties:
+        catalogs:
+          type: array
+          items:
+            type: string
+          description: The catalogs of Loamz Data it may read, by id.
+        instructions:
+          type: string
+          description: What the agent is for and how it behaves.
+        knowledge:
+          type: array
+          items:
+            type: string
+          description: The workspace collections the agent may search.
+        skills:
+          type: array
+          items:
+            type: string
+          description: Published workspace or built-in skills, by name. Saving pins their versions.
+        tools:
+          type: array
+          items:
+            type: string
+          description: The names of the tools it may use (see the tools list).
+    AgentDetail:
+      allOf:
+      - $ref: '#/components/schemas/AgentView'
+      - type: object
+        required:
+        - versions
+        properties:
+          versions:
+            type: array
+            items:
+              $ref: '#/components/schemas/VersionView'
+            description: The owner sees every version, newest first; anyone else only the published one.
+    AgentList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentView'
+    AgentView:
+      type: object
+      description: An agent, as the list shows it.
+      required:
+      - id
+      - name
+      - mine
+      - published_version
+      - latest_version
+      - created_ms
+      - updated_ms
+      - summary
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        latest_version:
+          type: integer
+          format: int64
+          description: The newest version saved (only the owner sees what is newer than the published one).
+        mine:
+          type: boolean
+          description: Whether the caller made it.
+        name:
+          type: string
+        published_version:
+          type: integer
+          format: int64
+          description: The version the workspace talks to; 0 when none is published.
+        summary:
+          type: string
+          description: The start of what the agent is told, for a list to show what it is for; empty when there is none.
+        updated_ms:
+          type: integer
+          format: int64
+    BudgetView:
+      type: object
+      required:
+      - windows
+      properties:
+        windows:
+          type: array
+          items:
+            $ref: '#/components/schemas/WindowView'
+          description: Every window, shortest first.
+    CatalogList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CatalogView'
+    CatalogView:
+      type: object
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    CollectionView:
+      type: object
+      required:
+      - id
+      - name
+      - owner
+      - created_ms
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        name:
+          type: string
+        owner:
+          type: string
+    DataAccessView:
+      type: object
+      required:
+      - approved
+      - agents
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/PinnedAgent'
+          description: 'The agents of its steps: the pinned versions once approved, else what approving now would pin.'
+        approved:
+          type: boolean
+          description: Whether this version of the workflow may read as the workspace's identity.
+    Decision:
+      type: object
+      required:
+      - approve
+      properties:
+        approve:
+          type: boolean
+        comment:
+          type: string
+    DocumentView:
+      type: object
+      required:
+      - id
+      - source
+      - content_hash
+      - created_ms
+      properties:
+        content_hash:
+          type: string
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        source:
+          type: string
+    EntryList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EntryView'
+        next:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: Pass this as `after` for the next page; absent when this was the last.
+    EntryView:
+      type: object
+      description: One change, as it was recorded.
+      required:
+      - seq
+      - at_ms
+      - actor
+      - action
+      - target
+      - detail
+      properties:
+        action:
+          type: string
+          description: What was done, such as `agent.create` or `workflow.approve`.
+        actor:
+          type: string
+          description: Who did it (the Keycloak subject).
+        at_ms:
+          type: integer
+          format: int64
+        detail:
+          type: string
+        seq:
+          type: integer
+          format: int64
+          description: Its place in the workspace's chain, from 1.
+        target:
+          type: string
+          description: What it was done to (an id).
+    EraseReport:
+      type: object
+      required:
+      - conversations
+      - workflow_runs
+      - agents_deleted
+      - workflows_deleted
+      properties:
+        agents_deleted:
+          type: integer
+          format: int64
+          description: Agents and workflows never published, deleted.
+        conversations:
+          type: integer
+          format: int64
+          description: Conversations whose messages were deleted.
+        workflow_runs:
+          type: integer
+          format: int64
+          description: Workflow runs whose input and outputs were deleted.
+        workflows_deleted:
+          type: integer
+          format: int64
+    EraseRequest:
+      type: object
+      required:
+      - subject
+      properties:
+        subject:
+          type: string
+          description: The person (their Keycloak subject).
+    FileEntry:
+      type: object
+      required:
+      - path
+      - size
+      properties:
+        path:
+          type: string
+          description: From the volume's root, with `/` between parts.
+        size:
+          type: integer
+          format: int64
+          minimum: 0
+    FileList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileEntry'
+    IdentityView:
+      type: object
+      required:
+      - configured
+      properties:
+        configured:
+          type: boolean
+          description: Whether the workspace's workflows can read data.
+    Import:
+      type: object
+      required:
+      - volume
+      - path
+      properties:
+        path:
+          type: string
+        volume:
+          type: string
+      additionalProperties: false
+    ImportView:
+      type: object
+      description: An import of a volume's files, as far as it has got.
+      required:
+      - id
+      - volume
+      - path
+      - state
+      - total
+      - done
+      - indexed
+      - unchanged
+      - left_out
+      - left_out_total
+      - incomplete
+      - incomplete_total
+      - error
+      - created_ms
+      - finished_ms
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        done:
+          type: integer
+          format: int64
+        error:
+          type: string
+          description: Why a failed import stopped; what it had indexed stays.
+        finished_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        incomplete:
+          type: array
+          items:
+            $ref: '#/components/schemas/Incomplete'
+        incomplete_total:
+          type: integer
+          format: int64
+          minimum: 0
+        indexed:
+          type: integer
+          format: int64
+        left_out:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeftOut'
+          description: The first files that were not indexed, and how many there are.
+        left_out_total:
+          type: integer
+          format: int64
+          minimum: 0
+        path:
+          type: string
+        state:
+          type: string
+          description: '`running`, `done` or `failed`.'
+        total:
+          type: integer
+          format: int64
+          description: Files selected, and how many of them have been dealt with.
+        unchanged:
+          type: integer
+          format: int64
+          description: Files whose text had not changed since they were last indexed.
+        volume:
+          type: string
+    Incomplete:
+      type: object
+      description: A file indexed without some of its pages.
+      required:
+      - path
+      - unread_pages
+      properties:
+        path:
+          type: string
+        unread_pages:
+          type: array
+          items:
+            type: integer
+            format: int32
+            minimum: 0
+    LeftOut:
+      type: object
+      description: A file an import did not index, and why.
+      required:
+      - path
+      - reason
+      properties:
+        path:
+          type: string
+        reason:
+          type: string
+    McpConnection:
+      type: object
+      required:
+      - id
+      - name
+      - owner
+      - created_ms
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        name:
+          type: string
+        owner:
+          type: string
+    McpTool:
+      type: object
+      required:
+      - name
+      - description
+      - input_schema
+      properties:
+        description:
+          type: string
+        input_schema:
+          type: object
+          additionalProperties: {}
+          propertyNames:
+            type: string
+        name:
+          type: string
+    Me:
+      type: object
+      required:
+      - subject
+      - name
+      - standalone
+      - may_create_workspaces
+      properties:
+        may_create_workspaces:
+          type: boolean
+          description: Whether the caller may create workspaces here.
+        name:
+          type: string
+        standalone:
+          type: boolean
+          description: Whether the server has its own workspaces (no Loamz Data).
+        subject:
+          type: string
+          description: 'Who the caller is: what a member is added by.'
+    MemberList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MemberView'
+    MemberRole:
+      type: object
+      required:
+      - role
+      properties:
+        role:
+          type: string
+          description: '`admin`, `member` or `viewer`.'
+    MemberView:
+      type: object
+      required:
+      - subject
+      - role
+      - added_ms
+      properties:
+        added_ms:
+          type: integer
+          format: int64
+        role:
+          type: string
+        subject:
+          type: string
+    MessageView:
+      type: object
+      description: One thing said in a thread, or done in it.
+      required:
+      - id
+      - role
+      - text
+      - calls
+      - failed
+      - created_ms
+      properties:
+        call_id:
+          type:
+          - string
+          - 'null'
+          description: 'For a `tool` message: the call it answers.'
+        calls:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolCallView'
+          description: The tools the assistant asked for in this turn.
+        created_ms:
+          type: integer
+          format: int64
+        failed:
+          type: boolean
+          description: 'For a `tool` message: the call did not succeed.'
+        id:
+          type: string
+        role:
+          type: string
+          description: '`user`, `assistant`, or `tool` (a tool''s answer).'
+        text:
+          type: string
+    NewAgent:
+      allOf:
+      - $ref: '#/components/schemas/AgentDefinition'
+      - type: object
+        required:
+        - name
+        properties:
+          name:
+            type: string
+            description: Unique in the workspace.
+    NewBudget:
+      type: object
+      properties:
+        limit_tokens:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The most tokens the workspace may use in the window; null takes the limit away.
+    NewCollection:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+      additionalProperties: false
+    NewDocument:
+      type: object
+      required:
+      - source
+      - text
+      properties:
+        source:
+          type: string
+        text:
+          type: string
+      additionalProperties: false
+    NewIdentity:
+      type: object
+      required:
+      - token
+      properties:
+        token:
+          type: string
+          description: 'The token of a Data service principal of this workspace (`lsp_…`). It is write-only: nothing ever shows it again.'
+    NewMcpConnection:
+      type: object
+      required:
+      - name
+      - url
+      properties:
+        credential:
+          type:
+          - string
+          - 'null'
+          writeOnly: true
+        name:
+          type: string
+        url:
+          type: string
+      additionalProperties: false
+    NewMessage:
+      type: object
+      description: What the person says.
+      required:
+      - text
+      properties:
+        text:
+          type: string
+    NewSpace:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+    NewThread:
+      type: object
+      description: What to make a thread with. Both are optional.
+      properties:
+        agent_id:
+          type:
+          - string
+          - 'null'
+          description: An agent of the workspace to talk to; left out, the plain assistant.
+        title:
+          type:
+          - string
+          - 'null'
+          description: Left out, the thread is titled by what is first said in it.
+    NewVersion:
+      type: object
+      required:
+      - definition
+      properties:
+        definition:
+          $ref: '#/components/schemas/WorkflowDefinition'
+    NewWorkflow:
+      type: object
+      required:
+      - name
+      - definition
+      properties:
+        definition:
+          $ref: '#/components/schemas/WorkflowDefinition'
+        name:
+          type: string
+          description: Unique in the workspace.
+    PassageView:
+      type: object
+      required:
+      - source
+      - text
+      - score
+      properties:
+        score:
+          type: number
+          format: double
+        source:
+          type: string
+        text:
+          type: string
+    PinnedAgent:
+      type: object
+      description: 'An agent as it is pinned by an approval: what an admin should read before approving.'
+      required:
+      - agent_id
+      - name
+      - version
+      - tools
+      - catalogs
+      properties:
+        agent_id:
+          type: string
+        catalogs:
+          type: array
+          items:
+            type: string
+          description: The catalogs it may read, by id.
+        name:
+          type: string
+        tools:
+          type: array
+          items:
+            type: string
+        version:
+          type: integer
+          format: int64
+    Problem:
+      type: object
+      description: 'An RFC 9457 problem document: how every refusal and failure is answered.'
+      required:
+      - type
+      - title
+      - status
+      - detail
+      properties:
+        detail:
+          type: string
+        status:
+          type: integer
+          format: int32
+          minimum: 0
+        title:
+          type: string
+        type:
+          type: string
+          description: A URI naming the kind of problem (`about:blank` when the status says it all).
+    PublishAgent:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The version to publish, or 0 to take the agent back from the workspace.
+    PublishSkill:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The version to publish, or zero to unpublish.
+      additionalProperties: false
+    PublishWorkflow:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: The version to publish, or 0 to take the workflow back.
+    Published:
+      type: object
+      required:
+      - delivered
+      properties:
+        delivered:
+          type: integer
+          description: How many listeners the message was written for.
+          minimum: 0
+    Question:
+      type: object
+      required:
+      - question
+      properties:
+        limit:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        question:
+          type: string
+      additionalProperties: false
+    Rename:
+      type: object
+      description: What to rename a thread to.
+      required:
+      - title
+      properties:
+        title:
+          type: string
+          description: 'The new title: not empty, at most 200 characters.'
+    RunList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RunView'
+          description: The person's runs, newest first.
+    RunView:
+      type: object
+      required:
+      - id
+      - workflow_id
+      - workflow_name
+      - version
+      - state
+      - started_by
+      - created_ms
+      - finished_ms
+      - steps
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        finished_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        started_by:
+          type: string
+        state:
+          type: string
+          description: '`running`, `succeeded`, `failed` or `cancelled`.'
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/StepView'
+        version:
+          type: integer
+          format: int64
+        workflow_id:
+          type: string
+        workflow_name:
+          type: string
+    SavedAgentVersion:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+    SavedSkillVersion:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+    SavedWorkflowVersion:
+      type: object
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+    SkillDetail:
+      allOf:
+      - $ref: '#/components/schemas/SkillSummary'
+      - type: object
+        required:
+        - markdown
+        properties:
+          markdown:
+            type: string
+    SkillList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SkillSummary'
+    SkillMarkdown:
+      type: object
+      required:
+      - markdown
+      properties:
+        markdown:
+          type: string
+          description: The original SKILL.md, including name and description in YAML front matter.
+          maxLength: 32768
+      additionalProperties: false
+    SkillSummary:
+      type: object
+      required:
+      - name
+      - description
+      - version
+      - published_version
+      - mine
+      - builtin
+      properties:
+        builtin:
+          type: boolean
+        description:
+          type: string
+        mine:
+          type: boolean
+        name:
+          type: string
+        published_version:
+          type: integer
+          format: int64
+          description: Zero means the workspace has no published version.
+        version:
+          type: integer
+          format: int64
+    SpaceList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SpaceView'
+    SpaceView:
+      type: object
+      required:
+      - id
+      - name
+      - role
+      - created_ms
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          description: '`admin`, `member` or `viewer`.'
+    StandingView:
+      type: object
+      required:
+      - role
+      properties:
+        role:
+          type: string
+          description: '`admin`, `member` or `viewer`.'
+    StartRun:
+      type: object
+      properties:
+        input:
+          description: What the prompts may use as `{{ input.x }}`.
+    Step:
+      oneOf:
+      - type: object
+        description: An agent answers the prompt. The prompt may use `{{ input.x }}` and `{{ steps.<id>.output }}`.
+        required:
+        - id
+        - kind
+        - agent_id
+        - prompt
+        properties:
+          agent_id:
+            type: string
+          id:
+            type: string
+            description: Letters, digits, `_` and `-`; unique in the workflow.
+          kind:
+            type: string
+            enum:
+            - agent
+          needs:
+            type: array
+            items:
+              type: string
+            description: The ids of the steps that must have succeeded first.
+          prompt:
+            type: string
+      - type: object
+        description: A person decides before anything after it runs.
+        required:
+        - id
+        - kind
+        - message
+        properties:
+          id:
+            type: string
+            description: Letters, digits, `_` and `-`; unique in the workflow.
+          kind:
+            type: string
+            enum:
+            - approval
+          message:
+            type: string
+          needs:
+            type: array
+            items:
+              type: string
+            description: The ids of the steps that must have succeeded first.
+    StepView:
+      type: object
+      description: How far one step of a run has got.
+      required:
+      - id
+      - state
+      - output
+      - error
+      - attempt
+      - decided_by
+      properties:
+        attempt:
+          type: integer
+          format: int64
+        decided_by:
+          type: string
+          description: Who decided an approval.
+        error:
+          type: string
+        id:
+          type: string
+        output:
+          type: string
+        state:
+          type: string
+          description: '`pending`, `running`, `awaiting_approval`, `succeeded`, `failed` or `skipped`.'
+    StreamEvent:
+      oneOf:
+      - type: object
+        required:
+        - run_id
+        - model
+        - type
+        properties:
+          model:
+            type: string
+          run_id:
+            type: string
+          type:
+            type: string
+            enum:
+            - run.started
+      - type: object
+        required:
+        - text
+        - type
+        properties:
+          text:
+            type: string
+          type:
+            type: string
+            enum:
+            - message.delta
+      - type: object
+        required:
+        - id
+        - name
+        - arguments
+        - type
+        properties:
+          arguments: {}
+          id:
+            type: string
+          name:
+            type: string
+          type:
+            type: string
+            enum:
+            - tool.started
+      - type: object
+        required:
+        - id
+        - name
+        - ok
+        - output
+        - type
+        properties:
+          id:
+            type: string
+          name:
+            type: string
+          ok:
+            type: boolean
+          output:
+            type: string
+          type:
+            type: string
+            enum:
+            - tool.finished
+      - type: object
+        required:
+        - text
+        - input_tokens
+        - output_tokens
+        - type
+        properties:
+          input_tokens:
+            type: integer
+            format: int64
+            minimum: 0
+          output_tokens:
+            type: integer
+            format: int64
+            minimum: 0
+          text:
+            type: string
+          type:
+            type: string
+            enum:
+            - run.completed
+      - type: object
+        required:
+        - reason
+        - type
+        properties:
+          reason:
+            type: string
+          type:
+            type: string
+            enum:
+            - run.failed
+      description: 'One event of a stream, in the order sent: `run.started`, any number of `message.delta`, `tool.started` and `tool.finished`, then one of `run.completed` and `run.failed`.'
+    ThreadDetail:
+      type: object
+      description: A thread and everything said in it.
+      required:
+      - id
+      - title
+      - agent_id
+      - created_ms
+      - updated_ms
+      - messages
+      properties:
+        agent_id:
+          type: string
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageView'
+        title:
+          type: string
+        updated_ms:
+          type: integer
+          format: int64
+    ThreadList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ThreadView'
+          description: The person's threads in the workspace, the one touched last first.
+    ThreadView:
+      type: object
+      description: A conversation with an agent.
+      required:
+      - id
+      - title
+      - agent_id
+      - created_ms
+      - updated_ms
+      properties:
+        agent_id:
+          type: string
+          description: The agent it talks to; empty for the plain assistant.
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        title:
+          type: string
+          description: What was first said in it, until it is renamed.
+        updated_ms:
+          type: integer
+          format: int64
+    ToolCallView:
+      type: object
+      description: A tool the assistant asked for.
+      required:
+      - id
+      - name
+      - arguments
+      properties:
+        arguments: {}
+        id:
+          type: string
+        name:
+          type: string
+    ToolList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ToolView'
+    ToolView:
+      type: object
+      description: A tool an agent may be given.
+      required:
+      - name
+      - description
+      properties:
+        description:
+          type: string
+        name:
+          type: string
+    TopicMessage:
+      type: object
+      properties:
+        body:
+          description: 'The message itself: any JSON. A workflow that listens gets it as `{{ input }}`.'
+        kind:
+          type: string
+          description: What happened, in a few words (`order.created`).
+    Triggers:
+      type: object
+      required:
+      - topics
+      properties:
+        topics:
+          type: array
+          items:
+            type: string
+          description: The topics whose messages start a run of the workflow.
+    Verified:
+      type: object
+      required:
+      - intact
+      properties:
+        broken_at:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The first entry that does not, when not intact.
+        intact:
+          type: boolean
+          description: True when every entry follows the one before and says what its hash says.
+    VersionView:
+      type: object
+      description: One saved definition of an agent.
+      required:
+      - version
+      - instructions
+      - tools
+      - catalogs
+      - knowledge
+      - skills
+      - created_by
+      - created_ms
+      properties:
+        catalogs:
+          type: array
+          items:
+            type: string
+          description: The catalogs of Loamz Data it may read (ids). With none, it reads nothing.
+        created_by:
+          type: string
+        created_ms:
+          type: integer
+          format: int64
+        instructions:
+          type: string
+        knowledge:
+          type: array
+          items:
+            type: string
+        skills:
+          type: array
+          items:
+            type: string
+        tools:
+          type: array
+          items:
+            type: string
+          description: The tools it may use.
+        version:
+          type: integer
+          format: int64
+    WaitingList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WaitingView'
+    WaitingView:
+      type: object
+      description: A step that waits for a decision.
+      required:
+      - run_id
+      - workflow_name
+      - step_id
+      - started_by
+      - waiting_since_ms
+      properties:
+        run_id:
+          type: string
+        started_by:
+          type: string
+        step_id:
+          type: string
+        waiting_since_ms:
+          type: integer
+          format: int64
+        workflow_name:
+          type: string
+    WindowView:
+      type: object
+      required:
+      - window
+      - hours
+      - used_tokens
+      properties:
+        hours:
+          type: integer
+          format: int64
+          description: How long the window is.
+        limit_tokens:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: The most tokens the workspace may use in the window; absent when it is not limited.
+        used_tokens:
+          type: integer
+          format: int64
+          description: Tokens used in the window, with what runs that are going hold back.
+        window:
+          type: string
+          description: '`5h`, `week` or `month`.'
+    WorkflowDefinition:
+      type: object
+      required:
+      - steps
+      properties:
+        steps:
+          type: array
+          items:
+            $ref: '#/components/schemas/Step'
+    WorkflowDetail:
+      allOf:
+      - $ref: '#/components/schemas/WorkflowView'
+      - type: object
+        properties:
+          definition:
+            oneOf:
+            - $ref: '#/components/schemas/WorkflowDefinition'
+              description: The definition of the version people run (or of the newest, for the owner).
+            - type: 'null'
+    WorkflowList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkflowView'
+    WorkflowView:
+      type: object
+      required:
+      - id
+      - name
+      - mine
+      - published_version
+      - latest_version
+      - created_ms
+      - updated_ms
+      properties:
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        latest_version:
+          type: integer
+          format: int64
+        mine:
+          type: boolean
+        name:
+          type: string
+        published_version:
+          type: integer
+          format: int64
+          description: The version people run; 0 when none is published.
+        updated_ms:
+          type: integer
+          format: int64

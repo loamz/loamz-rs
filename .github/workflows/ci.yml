@@ -1,0 +1,54 @@
+name: SDK checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: python -m pip install -r scripts/requirements.txt
+      - run: scripts/generate.sh
+      - name: Check generated Rust files and client fingerprints
+        run: |
+          git diff --exit-code -- crates contracts/GENERATED_SHA256
+          test -z "$(git ls-files --others --exclude-standard crates)"
+      - run: python -m compileall -q generated/python
+      - name: Type-check TypeScript clients
+        run: |
+          npx --yes --package typescript@5.9.3 tsc --noEmit --target es2020 --module es2020 \
+            --moduleResolution bundler --strict --skipLibCheck generated/typescript-fetch/{agents,data}/src/index.ts
+      - name: Compile Go clients
+        run: |
+          for area in agents data; do
+            (cd "generated/go/$area" && go test -mod=mod ./...)
+          done
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo fmt --all --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo install --locked cargo-deny --version 0.20.2
+      - run: cargo deny check
+      - run: cargo install --locked cargo-audit --version 0.22.2
+      - run: cargo audit
