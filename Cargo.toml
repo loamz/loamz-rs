@@ -1,0 +1,13 @@
+[package]
+name = "loamz"
+version = "0.0.1"
+edition = "2024"
+description = "Loamz unified data platform and agent framework"
+readme = "README.md"
+license = "Apache-2.0"
+repository = "https://github.com/loamz/loamz"
+homepage = "https://loamz.com"
+keywords = ["agents", "data", "lakehouse"]
+categories = ["development-tools"]
+
+[dependencies]
