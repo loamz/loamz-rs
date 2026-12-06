@@ -1,0 +1,16 @@
+[package]
+name = "loamz-generate"
+description = "Generates the loamz-agents client from the vendored OpenAPI contract"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+openapiv3 = "2"
+proc-macro2 = "1"
+prettyplease = "0.2"
+progenitor = "0.17.1"
+serde_json.workspace = true
+serde_yaml = "0.9"
+syn = "2"

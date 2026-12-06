@@ -1,119 +1,65 @@
-//! Generated Loamz REST operations and their shared client.
+//! The Loamz Agents API.
+//!
+//! [`Client`] and [`types`] are generated from `contracts/agents/v1/openapi.yaml`: one
+//! builder method per operation, for example
+//! `client.threads_create().ws("w").body_map(|b| b.agent_id("a")).send().await`.
+//! What is written by hand is the connection (`Client::connect`, which sets where the
+//! token comes from and which calls are retried), the run event stream and paging.
 
-pub use loamz_core::{Credential, Error, Transport};
-
-#[allow(clippy::all, unused_imports, unused_mut)]
-#[path = "generated/apis/mod.rs"]
-pub mod apis;
-#[allow(clippy::all, unused_imports)]
-#[path = "generated/models/mod.rs"]
-pub mod models;
-
-/// A client scoped to a service URL and a default workspace.
-#[derive(Clone)]
-pub struct Client {
-    transport: Transport,
-}
-
-impl Client {
-    pub fn new(
-        url: &str,
-        workspace: &str,
-        credential: impl Credential + 'static,
-    ) -> Result<Self, Error> {
-        Ok(Self::from_transport(Transport::new(
-            url, workspace, credential,
-        )?))
-    }
-
-    pub fn from_env() -> Result<Self, Error> {
-        Ok(Self::from_transport(Transport::from_env()?))
-    }
-
-    pub fn from_transport(transport: Transport) -> Self {
-        Self { transport }
-    }
-
-    pub fn transport(&self) -> &Transport {
-        &self.transport
-    }
-
-    pub fn workspace(&self) -> &str {
-        self.transport.workspace()
-    }
-}
+// progenitor's `Error` is large and is the error of every generated call.
+#![allow(clippy::result_large_err)]
 
 mod events;
+#[rustfmt::skip]
+#[allow(clippy::all, clippy::pedantic, unused_imports, unused_mut)]
+mod generated;
+mod paging;
 
-use apis::{files_api, threads_api};
-use bytes::Bytes;
-use futures_util::{Stream, TryStreamExt};
-use models::{NewMessage, NewThread, ThreadView};
+use loamz_core::{Credential, EnvCredential, Session};
+use progenitor_client::{ClientHooks, ClientInfo, OperationInfo};
 
-pub use events::{Event, EventKind, EventStream};
+pub use events::{EventStream, RunEvent};
+pub use generated::{ByteStream, Client, Error, ResponseValue, builder, prelude, types};
+pub use loamz_core::Error as ConnectError;
 
 impl Client {
-    pub async fn threads_create(&self, thread: NewThread) -> Result<ThreadView, Error> {
-        threads_api::threads_create(self.transport(), self.workspace(), thread).await
+    /// Connects to an Agents server, for example `https://agents.example.com`. The
+    /// credential is asked for a token before every request.
+    pub fn connect(url: &str, credential: impl Credential + 'static) -> Result<Self, ConnectError> {
+        let session = Session::new(url, credential)?;
+        let base = session.base_url().to_owned();
+        Ok(Self::new_with_client(
+            &base,
+            Session::http_client()?,
+            session,
+        ))
     }
 
-    /// Start a run. A disconnected stream is resumed with [Self::threads_run_events].
-    pub async fn threads_send_message(
+    /// Reads `LOAMZ_URL`, and takes the token from `LOAMZ_TOKEN` or the file named by
+    /// `LOAMZ_TOKEN_FILE` on every request.
+    pub fn from_env() -> Result<Self, ConnectError> {
+        let url = std::env::var("LOAMZ_URL").map_err(|_| ConnectError::Config("set LOAMZ_URL"))?;
+        Self::connect(&url, EnvCredential)
+    }
+}
+
+impl ClientHooks<Session> for Client {
+    async fn pre<E>(
         &self,
-        thread: &str,
-        text: impl Into<String>,
-    ) -> Result<EventStream, Error> {
-        let response = threads_api::threads_send_message(
-            self.transport(),
-            self.workspace(),
-            thread,
-            NewMessage::new(text.into()),
-        )
-        .await?;
-        events::events(response, None)
+        request: &mut reqwest::Request,
+        _info: &OperationInfo,
+    ) -> Result<(), Error<E>> {
+        self.inner()
+            .authorize(request)
+            .await
+            .map_err(|error| Error::Custom(error.to_string()))
     }
 
-    /// Read or resume the durable event stream without starting a new run.
-    pub async fn threads_run_events(
+    async fn exec(
         &self,
-        thread: &str,
-        run: &str,
-        after: Option<i64>,
-    ) -> Result<EventStream, Error> {
-        let response =
-            threads_api::threads_run_events(self.transport(), self.workspace(), thread, run, after)
-                .await?;
-        events::events(response, after)
-    }
-
-    /// Upload bytes to a file path relative to a volume.
-    pub async fn upload_file(
-        &self,
-        volume: &str,
-        path: &str,
-        body: impl Into<reqwest::Body>,
-    ) -> Result<(), Error> {
-        files_api::files_write(
-            self.transport(),
-            self.workspace(),
-            volume,
-            path,
-            body.into(),
-        )
-        .await
-    }
-
-    /// Stream the file's contents without interpreting or buffering the file.
-    pub async fn download_file(
-        &self,
-        volume: &str,
-        path: &str,
-    ) -> Result<impl Stream<Item = Result<Bytes, Error>> + use<>, Error> {
-        let response =
-            files_api::files_read(self.transport(), self.workspace(), volume, path).await?;
-        if !response.status().is_success() {
-            return Err(Error::Protocol("unexpected redirect for file download"));
-        }
-        Ok(response.bytes_stream().map_err(Error::from))
+        request: reqwest::Request,
+        _info: &OperationInfo,
+    ) -> reqwest::Result<reqwest::Response> {
+        self.inner().send(self.client(), request).await
     }
 }

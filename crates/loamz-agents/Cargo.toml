@@ -1,18 +1,25 @@
 [package]
 name = "loamz-agents"
-description = "Loamz agents REST API client"
+description = "Loamz Agents REST API client"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 
 [dependencies]
+async-stream = "0.3"
+bytes.workspace = true
+eventsource-stream = "0.2.3"
+futures-util.workspace = true
 loamz-core.workspace = true
+progenitor-client = "0.17.1"
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-url.workspace = true
-bytes.workspace = true
-futures-util.workspace = true
-async-stream = "0.3"
-eventsource-stream = "0.2.3"
+
+[dev-dependencies]
+axum = "0.8"
+base64 = "0.22"
+jsonwebtoken = { version = "9", default-features = false, features = ["use_pem"] }
+tempfile = "3"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "process", "net", "time"] }

@@ -1,52 +1,33 @@
 # Loamz Rust SDK
 
-Async Rust clients for the Loamz Agents and Data REST APIs.
+Async Rust client for the Loamz Agents API.
 
-- `loamz-core` supplies credentials, HTTP retries and RFC 9457 errors.
-- `loamz-agents` exposes the generated API and helpers for conversations,
-  resumable run events and binary files.
-- `loamz-data` exposes the generated Data API.
-- `loamz` provides both clients through one entry point.
-
-Set `LOAMZ_URL` to the service base URL, `LOAMZ_WORKSPACE` to the workspace ID,
-and `LOAMZ_TOKEN_FILE` to the path of a bearer token file. `LOAMZ_TOKEN` takes
-precedence when set. The client reads the credential anew before every attempt.
-Use HTTPS for remote services.
+- `loamz-agents`: every call and model, generated from the spec; plus the run event stream and paging.
+- `loamz-core`: where the token comes from, which calls are retried.
+- `loamz`: one entry point for both.
 
 ```rust
-let loamz = loamz::Client::from_env()?;
-let workspaces = loamz::data::apis::workspaces_api::workspaces_list(loamz.data.transport(), "org-id").await?;
+let client = loamz::agents::Client::from_env()?; // LOAMZ_URL, LOAMZ_TOKEN or LOAMZ_TOKEN_FILE
+let thread = client.threads_create().ws("w").body_map(|b| b.agent_id("a")).send().await?;
+let mut events = client.stream_message("w", &thread.id, "Hello").await?;
 ```
 
-Use the individual clients when Agents and Data have different service URLs or
-token audiences. `loamz::Client::from_clients` accepts both.
+Errors from the server arrive as `Error::ErrorResponse` with a typed problem document.
+The token is read again before every request, so a rotated file works. Only calls that
+are safe to repeat are retried; a message is sent once. Use HTTPS for remote servers.
 
-## Chat example
+## Regenerate
 
 ```bash
-LOAMZ_URL=http://127.0.0.1:8011 \
-LOAMZ_TOKEN_FILE=/path/to/agents-token \
-LOAMZ_WORKSPACE=workspace-id \
-LOAMZ_AGENT_ID=published-agent-id \
-cargo run --example chat
+contracts/vendor.sh          # copy the spec from ../loamz-agents (main)
+cargo run -p loamz-generate  # rewrite crates/loamz-agents/src/generated.rs
 ```
 
-The token needs the `loamz-agents` audience. You can pass the agent ID and prompt
-as positional arguments. For applications that resume a disconnected run,
-save the `run_id` from `run.started` and the most recent event's `id`. Call
-`threads_run_events` with that ID to receive only later events.
+## Test
 
-## Regenerate clients
+`cargo test` runs the checks against a local mock. With the server binary built from
+`loamz-agents/rs`, the SDK is also tested against the real server:
 
-`scripts/generate.sh` generates Rust, Python, TypeScript (Fetch), and Go from
-the vendored Agents and Data OpenAPI contracts. It requires Java 21, Python
-with `scripts/requirements.txt` installed, and the pinned Rust toolchain.
-The first run downloads a checksum-verified OpenAPI Generator JAR. You can
-provide it with `OPENAPI_GENERATOR_JAR` for offline regeneration.
-
-Commit Rust output under `crates/loamz-{agents,data}/src/generated`. The
-standalone Python, TypeScript and Go outputs go under `generated/<language>/<area>`.
-To generate one language, run `scripts/generate.sh rust`, `python`,
-`typescript-fetch`, or `go` as the argument. Use `contracts/vendor.sh agents` or
-`contracts/vendor.sh data` to update the source commit and checksum before
-regenerating. The [handoff](notes/cx-rust-sdk.md) records the generator choices.
+```bash
+LOAMZ_AGENTS_BIN=/path/to/loamz-agents cargo test -p loamz-agents --test server -- --ignored
+```

@@ -1,6 +1,6 @@
 [package]
 name = "loamz-core"
-description = "Shared credentials and transport for the Loamz REST APIs"
+description = "Shared credentials and retries for the Loamz REST APIs"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -9,8 +9,6 @@ repository.workspace = true
 [dependencies]
 httpdate = "1"
 reqwest.workspace = true
-serde.workspace = true
-serde_json.workspace = true
 thiserror = "2"
 tokio = { workspace = true, features = ["fs", "time"] }
 url.workspace = true
