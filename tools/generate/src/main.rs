@@ -7,7 +7,7 @@
 use std::{error::Error, fs, path::Path};
 
 use proc_macro2::TokenStream;
-use progenitor::{GenerationSettings, Generator, HooksMode, InterfaceStyle};
+use progenitor_impl::{GenerationSettings, Generator, HooksMode, InterfaceStyle};
 use serde_json::Value;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -15,7 +15,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let contract = root.join("contracts/agents/v1");
     let source = fs::read(contract.join("openapi.yaml"))?;
 
-    let mut spec: Value = serde_yaml::from_slice(&source)?;
+    let mut spec: Value = yaml_serde::from_slice(&source)?;
     down_convert(&mut spec);
     let spec: openapiv3::OpenAPI = serde_json::from_value(spec)?;
 
