@@ -211,7 +211,7 @@ fn event_stream(body: String) -> Response {
 /// A conversation as `sessions_get` gives it, in this state, with one message.
 fn session(state: &str, live: i64, unread: bool) -> Response {
     Json(json!({
-        "id": "t", "agent_id": "", "title": "", "created_ms": 1, "updated_ms": 1, "asks": [],
+        "id": "t", "kind": "chat", "agent_id": "", "title": "", "created_ms": 1, "updated_ms": 1, "asks": [],
         "state": state, "live": live,
         "messages": [{"id": "m1", "role": "user", "text": "hi", "calls": [], "created_ms": 1, "failed": false,
                       "files": [], "unread": unread}],
