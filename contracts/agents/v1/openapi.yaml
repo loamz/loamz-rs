@@ -1,9 +1,28 @@
 openapi: 3.1.0
 info:
   title: Loamz Agents
-  description: Agents that act for a person on governed data. Every call carries a Keycloak bearer token for the audience `loamz-agents`. Errors are RFC 9457 problem documents. A caller who may not see a thing is told it does not exist (404).
+  description: Agents that act for a person. Every call carries a Keycloak bearer token for the audience `loamz-agents`. Errors are RFC 9457 problem documents. A caller who may not see a thing is told it does not exist (404).
   version: 1.0.0
 paths:
+  /api/v1/connection-kinds:
+    get:
+      tags:
+      - connections
+      summary: The kinds of systems that workspaces can be connected to here.
+      operationId: connection_kinds_list
+      responses:
+        '200':
+          description: The kinds.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionKindList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/me:
     get:
       tags:
@@ -27,8 +46,21 @@ paths:
     get:
       tags:
       - workspaces
-      summary: The caller's workspaces (a server without Loamz Data).
+      summary: The caller's workspaces.
       operationId: workspaces_list
+      parameters:
+      - name: connected_kind
+        in: query
+        description: The kind of the connection, such as `loamz-data`.
+        required: false
+        schema:
+          type: string
+      - name: connected_address
+        in: query
+        description: 'Its address: for `loamz-data`, the id of a workspace there.'
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           description: The workspaces.
@@ -38,12 +70,6 @@ paths:
                 $ref: '#/components/schemas/SpaceList'
         '401':
           description: No valid token.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: This server's workspaces are Loamz Data's.
           content:
             application/problem+json:
               schema:
@@ -78,12 +104,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-        '404':
-          description: This server's workspaces are Loamz Data's.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
         '409':
           description: The name is taken.
           content:
@@ -94,7 +114,7 @@ paths:
     get:
       tags:
       - workspaces
-      summary: One workspace and the caller's role in it (a server without Loamz Data).
+      summary: One workspace and the caller's role in it.
       operationId: workspaces_get
       parameters:
       - name: ws
@@ -786,43 +806,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /api/v1/workspaces/{ws}/catalogs:
-    get:
-      tags:
-      - agents
-      summary: The catalogs of Loamz Data the caller can see, which an agent may be given. None on a server without Data.
-      operationId: catalogs_list
-      parameters:
-      - name: ws
-        in: path
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: The catalogs.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/CatalogList'
-        '401':
-          description: No valid token.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: The workspace is not one the person belongs to.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '503':
-          description: Loamz Data is not reachable.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/collections:
     get:
       tags:
@@ -1012,7 +995,7 @@ paths:
         '409':
           description: The collection is already being imported into.
         '503':
-          description: Data is not reachable.
+          description: The connection is not reachable.
   /api/v1/workspaces/{ws}/collections/{id}/imports:
     get:
       tags:
@@ -1108,7 +1091,8 @@ paths:
   /api/v1/workspaces/{ws}/connections:
     get:
       tags:
-      - mcp
+      - connections
+      summary: The workspace's connections.
       operationId: connections_list
       parameters:
       - name: ws
@@ -1118,28 +1102,27 @@ paths:
           type: string
       responses:
         '200':
-          description: Workspace connections.
+          description: The connections, by name.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/McpConnection'
+                $ref: '#/components/schemas/ConnectionList'
         '401':
-          description: Sign in required.
+          description: No valid token.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404':
-          description: Workspace not found.
+          description: The workspace is not one the person belongs to.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
     post:
       tags:
-      - mcp
+      - connections
+      summary: Connect the workspace to a system. Members; some kinds only admins.
       operationId: connections_create
       parameters:
       - name: ws
@@ -1151,37 +1134,86 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewMcpConnection'
+              $ref: '#/components/schemas/NewConnection'
         required: true
       responses:
         '201':
-          description: Connection created.
+          description: The connection.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/McpConnection'
+                $ref: '#/components/schemas/Connection'
         '400':
-          description: Invalid connection.
+          description: The system does not take the address or the secret, or the caller may not add this kind.
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: The workspace is not one the person may change.
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '409':
-          description: Name in use.
+          description: The name is taken, or the workspace is connected to this system already.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: Vault unavailable.
+          description: The system or the vault is not reachable.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/connections/{id}:
+    get:
+      tags:
+      - connections
+      summary: One connection.
+      operationId: connections_get
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The connection's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The connection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Connection'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such connection.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
     delete:
       tags:
-      - mcp
+      - connections
+      summary: Remove a connection and destroy its secret. Whoever added it, or an admin.
       operationId: connections_delete
       parameters:
       - name: ws
@@ -1191,22 +1223,129 @@ paths:
           type: string
       - name: id
         in: path
+        description: The connection's id.
         required: true
         schema:
           type: string
       responses:
         '204':
-          description: Connection deleted.
+          description: Removed.
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '404':
-          description: Connection not found.
+          description: There is no such connection, or it is not the caller's to change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: 'The connection is gone, but its secret could not be destroyed yet: ask again.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    patch:
+      tags:
+      - connections
+      summary: Give a connection another secret, or take it away. Whoever added it, or an admin.
+      operationId: connections_set_secret
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The connection's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectionSecret'
+        required: true
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The system does not take the secret.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such connection, or it is not the caller's to change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The system or the vault is not reachable.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/connections/{id}/parts:
+    get:
+      tags:
+      - connections
+      summary: The parts of a connection that the caller can see and may give to an agent, such as the catalogs of Loamz Data.
+      operationId: connections_parts
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The connection's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The parts; none for a kind that has none.
           content:
             application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectionPartList'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such connection.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: The system does not answer.
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/connections/{id}/test:
     post:
       tags:
-      - mcp
+      - connections
+      summary: Whether a connection works now.
       operationId: connections_test
       parameters:
       - name: ws
@@ -1216,28 +1355,42 @@ paths:
           type: string
       - name: id
         in: path
+        description: The connection's id.
         required: true
         schema:
           type: string
       responses:
         '204':
-          description: Connection answers.
-        '404':
-          description: Connection not found.
+          description: It does.
+        '400':
+          description: The system does not take the address or the secret any more.
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such connection.
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: MCP server unavailable.
+          description: The system does not answer.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/connections/{id}/tools:
     get:
       tags:
-      - mcp
+      - connections
+      summary: The tools a connection offers now.
       operationId: connections_tools
       parameters:
       - name: ws
@@ -1247,28 +1400,33 @@ paths:
           type: string
       - name: id
         in: path
+        description: The connection's id.
         required: true
         schema:
           type: string
       responses:
         '200':
-          description: Tools currently offered.
+          description: The tools.
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/McpTool'
-        '404':
-          description: Connection not found.
+                $ref: '#/components/schemas/ConnectionToolList'
+        '401':
+          description: No valid token.
           content:
-            application/json:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such connection.
+          content:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '503':
-          description: MCP server unavailable.
+          description: The system does not answer.
           content:
-            application/json:
+            application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
   /api/v1/workspaces/{ws}/erasures:
@@ -1325,7 +1483,7 @@ paths:
     get:
       tags:
       - files
-      summary: The files of a volume (a server without Loamz Data).
+      summary: The files of a volume that this server keeps.
       operationId: files_list
       parameters:
       - name: ws
@@ -1873,7 +2031,7 @@ paths:
     get:
       tags:
       - sessions
-      summary: The person's conversations in the workspace.
+      summary: The person's conversations in the workspace, or the always-on agents they may reach.
       operationId: sessions_list
       parameters:
       - name: ws
@@ -1881,6 +2039,12 @@ paths:
         required: true
         schema:
           type: string
+      - name: kind
+        in: query
+        description: '`chat` (the default) or `always_on`.'
+        required: false
+        schema:
+          $ref: '#/components/schemas/SessionKindView'
       responses:
         '200':
           description: The conversations.
@@ -1903,7 +2067,7 @@ paths:
     post:
       tags:
       - sessions
-      summary: Start a conversation, with the plain assistant or with an agent of the workspace.
+      summary: Start a conversation, with the plain assistant or with an agent of the workspace; or make an always-on agent.
       operationId: sessions_create
       parameters:
       - name: ws
@@ -1983,7 +2147,7 @@ paths:
     delete:
       tags:
       - sessions
-      summary: 'Deletes a conversation: what was said, and the files it made. The tokens it used stay counted.'
+      summary: 'Deletes a conversation or an always-on agent: what was said, its triggers, and the files it made. The tokens it used stay counted.'
       operationId: sessions_delete
       parameters:
       - name: ws
@@ -2021,8 +2185,9 @@ paths:
     patch:
       tags:
       - sessions
-      summary: Renames a conversation.
-      operationId: sessions_rename
+      summary: 'Rename a conversation, or change an always-on agent: its name, audience, and whether it is switched on.'
+      description: An always-on agent is changed by its owner and the admins. When anyone but an admin changes who may reach it, its tools are taken back until an admin allows them again.
+      operationId: sessions_update
       parameters:
       - name: ws
         in: path
@@ -2039,13 +2204,13 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Rename'
+              $ref: '#/components/schemas/SessionChange'
         required: true
       responses:
         '204':
-          description: Renamed.
+          description: Changed.
         '400':
-          description: The title is empty or too long.
+          description: The title is empty or too long, or a conversation was given more than a title.
           content:
             application/problem+json:
               schema:
@@ -2057,7 +2222,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404':
-          description: It is not the person's, or does not exist.
+          description: It is not the person's to change, or does not exist.
           content:
             application/problem+json:
               schema:
@@ -2114,7 +2279,7 @@ paths:
       tags:
       - sessions
       summary: Say something in a conversation; the answer comes on its stream.
-      description: 'The message is saved and will be answered, also when the client goes away. It may be sent while the agent is still answering: it reads the message at its next step. An agent reads data as the person and only in the catalogs it was given.'
+      description: 'The message is saved and will be answered, also when the client goes away. It may be sent while the agent is still answering: it reads the message at its next step. An agent uses connections as the person, and only the parts of them that it was given.'
       operationId: sessions_send
       parameters:
       - name: ws
@@ -2207,6 +2372,90 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '409':
           description: Nothing is being answered.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/sessions/{id}/tool-access:
+    put:
+      tags:
+      - sessions
+      summary: Let one version of an always-on agent use its tools, reading as the workspace's workflow identity. Admins only.
+      description: Without this an always-on agent has only the tools for its own session (wake_me, write_notes) and for asking other agents.
+      operationId: sessions_approve_tools
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The conversation's id.
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ToolAccess'
+        required: true
+      responses:
+        '204':
+          description: Approved.
+        '400':
+          description: The caller is not an admin, or there is no such version.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such always-on agent for the person.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      tags:
+      - sessions
+      summary: Take an always-on agent's tools away again. Admins only.
+      operationId: sessions_withdraw_tools
+      parameters:
+      - name: ws
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: id
+        in: path
+        description: The conversation's id.
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Taken back.
+        '400':
+          description: The caller is not an admin.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          description: No valid token.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: There is no such always-on agent for the person.
           content:
             application/problem+json:
               schema:
@@ -2488,7 +2737,7 @@ paths:
     get:
       tags:
       - workspaces
-      summary: What the caller is in the workspace, with or without Loamz Data.
+      summary: What the caller is in the workspace.
       operationId: workspaces_standing
       parameters:
       - name: ws
@@ -2550,7 +2799,7 @@ paths:
     post:
       tags:
       - topics
-      summary: Publish a message to a topic. Every workflow that listens to it starts a run.
+      summary: Publish a message to a topic. Every always-on agent and workflow with a trigger on it hears it.
       operationId: topics_publish
       parameters:
       - name: ws
@@ -2601,25 +2850,41 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /api/v1/workspaces/{ws}/workflow-identity:
+  /api/v1/workspaces/{ws}/triggers:
     get:
       tags:
-      - governance
-      summary: Whether the workspace's workflows can read data.
-      operationId: workflow_identity_get
+      - triggers
+      summary: What wakes an always-on agent, or what starts a workflow.
+      operationId: triggers_list
       parameters:
       - name: ws
         in: path
         required: true
         schema:
           type: string
+      - name: always_on_agent_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: workflow_id
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '200':
-          description: Whether an identity is set.
+          description: The triggers, oldest first.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdentityView'
+                $ref: '#/components/schemas/TriggerList'
+        '400':
+          description: Neither or both were named.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           description: No valid token.
           content:
@@ -2627,16 +2892,17 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404':
-          description: The workspace is not one the person belongs to.
+          description: It is not visible to the person, or does not exist.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-    put:
+    post:
       tags:
-      - governance
-      summary: Give the workspace's workflows a Data service principal to read as, replacing any earlier. Admins only.
-      operationId: workflow_identity_set
+      - triggers
+      summary: Wake an always-on agent on a schedule or a topic, or start a workflow on a topic.
+      description: 'A schedule counts from now: times missed while no server ran are not made up for. A workflow starts only on a topic.'
+      operationId: triggers_create
       parameters:
       - name: ws
         in: path
@@ -2647,17 +2913,17 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/NewIdentity'
+              $ref: '#/components/schemas/NewTriggerBody'
         required: true
       responses:
-        '200':
-          description: Set.
+        '201':
+          description: The trigger.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/IdentityView'
+                $ref: '#/components/schemas/TriggerView'
         '400':
-          description: Data does not accept the token for this workspace.
+          description: The body is not valid, the schedule cannot be read, there are too many, or it is not the caller's to change.
           content:
             application/problem+json:
               schema:
@@ -2669,31 +2935,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404':
-          description: The workspace is not one the person administers.
+          description: The agent or workflow is not visible to the person.
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-        '503':
-          description: The vault or Data is not reachable.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
+  /api/v1/workspaces/{ws}/triggers/{id}:
     delete:
       tags:
-      - governance
-      summary: 'Take the identity away: workflows read nothing again. Admins only.'
-      operationId: workflow_identity_clear
+      - triggers
+      summary: Stop a trigger. A schedule's next time is forgotten.
+      operationId: triggers_delete
       parameters:
       - name: ws
         in: path
         required: true
         schema:
           type: string
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
       responses:
         '204':
-          description: Gone.
+          description: Removed.
+        '400':
+          description: It is not the caller's to change.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '401':
           description: No valid token.
           content:
@@ -2701,7 +2973,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '404':
-          description: The workspace is not one the person administers.
+          description: There is no such trigger for the person.
           content:
             application/problem+json:
               schema:
@@ -3115,97 +3387,12 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
-  /api/v1/workspaces/{ws}/workflows/{id}/triggers:
-    get:
-      tags:
-      - workflows
-      summary: The topics that start this workflow.
-      operationId: workflows_triggers_get
-      parameters:
-      - name: ws
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        description: The workflow's id.
-        required: true
-        schema:
-          type: string
-      responses:
-        '200':
-          description: The topics.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Triggers'
-        '401':
-          description: No valid token.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: It is not visible to the person, or does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-    put:
-      tags:
-      - workflows
-      summary: Set the topics that start this workflow, replacing the list. Only the person who made it.
-      operationId: workflows_triggers_set
-      parameters:
-      - name: ws
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: id
-        in: path
-        description: The workflow's id.
-        required: true
-        schema:
-          type: string
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/Triggers'
-        required: true
-      responses:
-        '200':
-          description: The topics now.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Triggers'
-        '400':
-          description: A topic is not valid, there are too many, or the workflow is not the caller's.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '401':
-          description: No valid token.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-        '404':
-          description: It is not visible to the person, or does not exist.
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/Problem'
-  /api/v1/workspaces/{ws}/workflows/{id}/versions/{version}/data-access:
+  /api/v1/workspaces/{ws}/workflows/{id}/versions/{version}/tool-access:
     get:
       tags:
       - governance
-      summary: Whether a version of a workflow may read data, and with which agents.
-      operationId: workflow_data_access_get
+      summary: Whether the agents of a workflow version may use their tools, and which agents those are.
+      operationId: workflow_tool_get
       parameters:
       - name: ws
         in: path
@@ -3231,7 +3418,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DataAccessView'
+                $ref: '#/components/schemas/WorkflowToolAccess'
         '401':
           description: No valid token.
           content:
@@ -3253,8 +3440,8 @@ paths:
     put:
       tags:
       - governance
-      summary: Let this version of a workflow read as the workspace's identity, pinning its agents as they are now. Admins only.
-      operationId: workflow_data_access_approve
+      summary: Let the agents of this workflow version use their tools, pinning the agents as they are now. Admins only.
+      operationId: workflow_tool_approve
       parameters:
       - name: ws
         in: path
@@ -3280,7 +3467,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/DataAccessView'
+                $ref: '#/components/schemas/WorkflowToolAccess'
         '401':
           description: No valid token.
           content:
@@ -3302,8 +3489,8 @@ paths:
     delete:
       tags:
       - governance
-      summary: Stop this version of a workflow reading data. Admins only.
-      operationId: workflow_data_access_revoke
+      summary: Take the tools of this workflow version away again. Admins only.
+      operationId: workflow_tool_access_withdraw
       parameters:
       - name: ws
         in: path
@@ -3325,7 +3512,7 @@ paths:
           format: int64
       responses:
         '204':
-          description: Revoked.
+          description: Withdrawn.
         '401':
           description: No valid token.
           content:
@@ -3359,11 +3546,15 @@ components:
       required:
       - instructions
       properties:
-        catalogs:
-          type: array
-          items:
+        connections:
+          type: object
+          description: 'The parts of connections it may use, by id, under what the connection''s tools are named after: `{"loamz-data": ["<catalog>"]}`.'
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          propertyNames:
             type: string
-          description: The catalogs of Loamz Data it may read, by id.
         instructions:
           type: string
           description: What the agent is for and how it behaves.
@@ -3440,6 +3631,33 @@ components:
         updated_ms:
           type: integer
           format: int64
+    AlwaysOnView:
+      type: object
+      description: How an always-on agent is set up.
+      required:
+      - owner
+      - audience
+      - paused
+      properties:
+        audience:
+          $ref: '#/components/schemas/AudienceView'
+        owner:
+          type: string
+        paused:
+          type: boolean
+          description: 'Switched off: nothing wakes it, and what would have woken it waits.'
+        tools_approved_by:
+          type:
+          - string
+          - 'null'
+        tools_approved_version:
+          type:
+          - integer
+          - 'null'
+          format: int64
+          description: |-
+            The agent version an admin let use its tools, as the workspace's identity; left out when none, and then it has only the tools
+            for its own session and for asking other agents.
     Approval:
       type: object
       description: A question that waits for an answer. It is asked in a conversation or in a step of a workflow run.
@@ -3536,6 +3754,12 @@ components:
           type: string
         tool:
           type: string
+    AudienceView:
+      type: string
+      description: Who may write to an always-on agent, read what it says, and ask it something.
+      enum:
+      - owner
+      - workspace
     Binary:
       type: string
       format: binary
@@ -3566,25 +3790,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Listing'
-    CatalogList:
-      type: object
-      required:
-      - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/CatalogView'
-    CatalogView:
-      type: object
-      required:
-      - id
-      - name
-      properties:
-        id:
-          type: string
-        name:
-          type: string
     Choice:
       type: string
       description: What the person allows for a group.
@@ -3609,20 +3814,148 @@ components:
           type: string
         owner:
           type: string
-    DataAccessView:
+    Connection:
       type: object
       required:
-      - approved
-      - agents
+      - id
+      - kind
+      - name
+      - has_secret
+      - owner
+      - may_change
+      - created_ms
       properties:
-        agents:
+        address:
+          type:
+          - string
+          - 'null'
+          description: Only for whoever may change the connection.
+        created_ms:
+          type: integer
+          format: int64
+        has_secret:
+          type: boolean
+        id:
+          type: string
+        kind:
+          type: string
+        may_change:
+          type: boolean
+          description: Whether the caller may give it another secret or remove it.
+        name:
+          type: string
+          description: 'What its tools are named after: `loamz-data.query`, `mcp.<name>.<tool>`.'
+        owner:
+          type: string
+    ConnectionKind:
+      type: object
+      description: A kind of system that a workspace can be connected to, with the words to ask for a connection.
+      required:
+      - kind
+      - title
+      - address_label
+      - address_hint
+      - secret_label
+      - secret_hint
+      - one_per_workspace
+      - only_admins_add
+      - has_parts
+      - has_files
+      properties:
+        address_hint:
+          type: string
+        address_label:
+          type: string
+        has_files:
+          type: boolean
+          description: Whether knowledge can be imported from its volumes.
+        has_parts:
+          type: boolean
+          description: Whether an agent is given parts of it, such as catalogs.
+        kind:
+          type: string
+        one_per_workspace:
+          type: boolean
+          description: Whether a workspace has at most one of it. Such a connection has no name of its own.
+        only_admins_add:
+          type: boolean
+          description: Whether only the workspace's admins add one.
+        secret_hint:
+          type: string
+        secret_label:
+          type: string
+        title:
+          type: string
+    ConnectionKindList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
           type: array
           items:
-            $ref: '#/components/schemas/PinnedAgent'
-          description: 'The agents of its steps: the pinned versions once approved, else what approving now would pin.'
-        approved:
-          type: boolean
-          description: Whether this version of the workflow may read as the workspace's identity.
+            $ref: '#/components/schemas/ConnectionKind'
+    ConnectionList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Connection'
+    ConnectionPart:
+      type: object
+      description: Something in a connection that an agent can be given, such as a catalog.
+      required:
+      - id
+      - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+    ConnectionPartList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionPart'
+    ConnectionSecret:
+      type: object
+      required:
+      - secret
+      properties:
+        secret:
+          type: string
+          description: Replaces the secret it has. An empty one takes it away.
+          writeOnly: true
+      additionalProperties: false
+    ConnectionTool:
+      type: object
+      description: A tool as the system itself names it.
+      required:
+      - name
+      - description
+      - input_schema
+      properties:
+        description:
+          type: string
+        input_schema: {}
+        name:
+          type: string
+    ConnectionToolList:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConnectionTool'
     DocumentView:
       type: object
       required:
@@ -3744,22 +4077,20 @@ components:
       - read
       - write
       - delete
-    IdentityView:
-      type: object
-      required:
-      - configured
-      properties:
-        configured:
-          type: boolean
-          description: Whether the workspace's workflows can read data.
     Import:
       type: object
       required:
       - volume
       - path
       properties:
+        connection_id:
+          type:
+          - string
+          - 'null'
+          description: The connection the volume is in. Left out for a volume that this server keeps itself.
         path:
           type: string
+          description: A folder of the volume, or empty for all of it.
         volume:
           type: string
       additionalProperties: false
@@ -3783,6 +4114,11 @@ components:
       - created_ms
       - finished_ms
       properties:
+        connection_id:
+          type:
+          - string
+          - 'null'
+          description: The connection the volume is in; none for a volume that this server keeps itself.
         created_ms:
           type: integer
           format: int64
@@ -4032,45 +4368,11 @@ components:
           items:
             type: string
           description: 'For an agent template: the capabilities it works best with.'
-    McpConnection:
-      type: object
-      required:
-      - id
-      - name
-      - owner
-      - created_ms
-      properties:
-        created_ms:
-          type: integer
-          format: int64
-        id:
-          type: string
-        name:
-          type: string
-        owner:
-          type: string
-    McpTool:
-      type: object
-      required:
-      - name
-      - description
-      - input_schema
-      properties:
-        description:
-          type: string
-        input_schema:
-          type: object
-          additionalProperties: {}
-          propertyNames:
-            type: string
-        name:
-          type: string
     Me:
       type: object
       required:
       - subject
       - name
-      - standalone
       - may_create_workspaces
       properties:
         may_create_workspaces:
@@ -4078,9 +4380,6 @@ components:
           description: Whether the caller may create workspaces here.
         name:
           type: string
-        standalone:
-          type: boolean
-          description: Whether the server has its own workspaces (no Loamz Data).
         subject:
           type: string
           description: 'Who the caller is: what a member is added by.'
@@ -4186,6 +4485,28 @@ components:
         name:
           type: string
       additionalProperties: false
+    NewConnection:
+      type: object
+      required:
+      - kind
+      - address
+      properties:
+        address:
+          type: string
+        kind:
+          type: string
+        name:
+          type:
+          - string
+          - 'null'
+          description: Letters, digits, dashes and underscores. Left out for a kind that a workspace has one of.
+        secret:
+          type:
+          - string
+          - 'null'
+          description: Kept in the vault. Nothing ever shows it again.
+          writeOnly: true
+      additionalProperties: false
     NewDocument:
       type: object
       required:
@@ -4197,14 +4518,6 @@ components:
         text:
           type: string
       additionalProperties: false
-    NewIdentity:
-      type: object
-      required:
-      - token
-      properties:
-        token:
-          type: string
-          description: 'The token of a Data service principal of this workspace (`lsp_…`). It is write-only: nothing ever shows it again.'
     NewInstall:
       type: object
       properties:
@@ -4220,22 +4533,6 @@ components:
             - read
             - write
             - delete
-    NewMcpConnection:
-      type: object
-      required:
-      - name
-      - url
-      properties:
-        credential:
-          type:
-          - string
-          - 'null'
-          writeOnly: true
-        name:
-          type: string
-        url:
-          type: string
-      additionalProperties: false
     NewMessageBody:
       type: object
       description: What the person says.
@@ -4272,18 +4569,29 @@ components:
           - 'null'
     NewSessionBody:
       type: object
-      description: What to start a conversation with. Both are optional.
+      description: What to start a session with. For a conversation everything is optional; an always-on agent needs an agent and a title.
       properties:
         agent_id:
           type:
           - string
           - 'null'
           description: An agent of the workspace to talk to; left out, the plain assistant.
+        audience:
+          oneOf:
+          - $ref: '#/components/schemas/AudienceView'
+            description: 'For an always-on agent: who may reach it. Left out, its owner and the admins.'
+          - type: 'null'
+        kind:
+          oneOf:
+          - $ref: '#/components/schemas/SessionKindView'
+            description: '`chat` (the default) or `always_on`.'
+          - type: 'null'
         title:
           type:
           - string
           - 'null'
-          description: Left out, it is titled by what is first said in it.
+          description: A conversation left without one is titled by what is first said in it. An always-on agent is called by it.
+      additionalProperties: false
     NewSpace:
       type: object
       required:
@@ -4291,6 +4599,31 @@ components:
       properties:
         name:
           type: string
+    NewTriggerBody:
+      type: object
+      description: Name what it starts (one of the two) and when (one of the two).
+      properties:
+        always_on_agent_id:
+          type:
+          - string
+          - 'null'
+        message:
+          type: string
+          description: What the agent is told when its schedule comes, at most 2000 characters.
+        schedule:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduleView'
+          - type: 'null'
+        topic:
+          type:
+          - string
+          - 'null'
+          description: Every message published to this topic wakes the agent or starts a run.
+        workflow_id:
+          type:
+          - string
+          - 'null'
+      additionalProperties: false
     NewVersion:
       type: object
       required:
@@ -4353,15 +4686,19 @@ components:
       - name
       - version
       - tools
-      - catalogs
+      - connections
       properties:
         agent_id:
           type: string
-        catalogs:
-          type: array
-          items:
+        connections:
+          type: object
+          description: The parts of connections it may use, such as the catalogs of `loamz-data`, by id.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          propertyNames:
             type: string
-          description: The catalogs it may read, by id.
         name:
           type: string
         tools:
@@ -4461,15 +4798,6 @@ components:
           description: When the secret expires, in seconds since 1970.
         model:
           type: string
-    Rename:
-      type: object
-      description: What to rename a conversation to.
-      required:
-      - title
-      properties:
-        title:
-          type: string
-          description: 'The new title: not empty, at most 200 characters.'
     RunList:
       type: object
       required:
@@ -4547,6 +4875,37 @@ components:
         version:
           type: integer
           format: int64
+    ScheduleView:
+      type: object
+      description: Five cron fields (`0 9 * * 1-5`), read in a time zone (`Europe/Berlin`).
+      required:
+      - cron
+      - zone
+      properties:
+        cron:
+          type: string
+        zone:
+          type: string
+    SessionChange:
+      type: object
+      description: What to change; what is left out stays. A conversation has only a title.
+      properties:
+        audience:
+          oneOf:
+          - $ref: '#/components/schemas/AudienceView'
+            description: Always-on agents only.
+          - type: 'null'
+        paused:
+          type:
+          - boolean
+          - 'null'
+          description: 'Always-on agents only: switched off, nothing wakes it and the answer under way stops.'
+        title:
+          type:
+          - string
+          - 'null'
+          description: Not empty, at most 200 characters.
+      additionalProperties: false
     SessionDetail:
       allOf:
       - $ref: '#/components/schemas/SessionView'
@@ -4576,6 +4935,12 @@ components:
           state:
             $ref: '#/components/schemas/SessionState'
       description: A conversation and everything said in it.
+    SessionKindView:
+      type: string
+      description: Whose a session is.
+      enum:
+      - chat
+      - always_on
     SessionList:
       type: object
       required:
@@ -4585,7 +4950,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SessionView'
-          description: The person's conversations in the workspace, the one touched last first.
+          description: The person's conversations, the one touched last first; or the always-on agents they may reach, by name.
     SessionState:
       type: string
       description: How a conversation stands.
@@ -4597,9 +4962,10 @@ components:
       - failed
     SessionView:
       type: object
-      description: A conversation with an agent.
+      description: A conversation with an agent, or an always-on agent.
       required:
       - id
+      - kind
       - title
       - agent_id
       - created_ms
@@ -4608,14 +4974,21 @@ components:
         agent_id:
           type: string
           description: The agent it talks to; empty for the plain assistant.
+        always_on:
+          oneOf:
+          - $ref: '#/components/schemas/AlwaysOnView'
+            description: 'For an always-on agent: how it is set up.'
+          - type: 'null'
         created_ms:
           type: integer
           format: int64
         id:
           type: string
+        kind:
+          $ref: '#/components/schemas/SessionKindView'
         title:
           type: string
-          description: What was first said in it, until it is renamed.
+          description: A conversation is called by what was first said in it, until it is renamed; an always-on agent by its name.
         updated_ms:
           type: integer
           format: int64
@@ -4966,6 +5339,17 @@ components:
       description: |-
         One event of the stream. An answer is `run.started`, then any number of `message.delta`, `tool.started` and `tool.finished`, and one of
         `run.completed`, `run.waiting` and `run.failed`.
+    ToolAccess:
+      type: object
+      description: Which version may use its tools.
+      required:
+      - version
+      properties:
+        version:
+          type: integer
+          format: int64
+          description: A version of the agent; from then on that version runs, until this is changed or taken back.
+      additionalProperties: false
     ToolCallView:
       type: object
       description: A tool the assistant asked for.
@@ -5016,16 +5400,49 @@ components:
       properties:
         text:
           type: string
-    Triggers:
+    TriggerList:
       type: object
       required:
-      - topics
+      - items
       properties:
-        topics:
+        items:
           type: array
           items:
-            type: string
-          description: The topics whose messages start a run of the workflow.
+            $ref: '#/components/schemas/TriggerView'
+    TriggerView:
+      type: object
+      required:
+      - id
+      - message
+      - created_by
+      - created_ms
+      properties:
+        always_on_agent_id:
+          type:
+          - string
+          - 'null'
+        created_by:
+          type: string
+        created_ms:
+          type: integer
+          format: int64
+        id:
+          type: string
+        message:
+          type: string
+          description: What the agent is told when its schedule comes.
+        schedule:
+          oneOf:
+          - $ref: '#/components/schemas/ScheduleView'
+          - type: 'null'
+        topic:
+          type:
+          - string
+          - 'null'
+        workflow_id:
+          type:
+          - string
+          - 'null'
     Trust:
       type: string
       enum:
@@ -5053,17 +5470,21 @@ components:
       - version
       - instructions
       - tools
-      - catalogs
+      - connections
       - knowledge
       - skills
       - created_by
       - created_ms
       properties:
-        catalogs:
-          type: array
-          items:
+        connections:
+          type: object
+          description: 'The parts of connections it may use, by id: such as the catalogs of `loamz-data`. Of a part that is not named it sees nothing.'
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          propertyNames:
             type: string
-          description: The catalogs of Loamz Data it may read (ids). With none, it reads nothing.
         created_by:
           type: string
         created_ms:
@@ -5139,6 +5560,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/WorkflowView'
+    WorkflowToolAccess:
+      type: object
+      required:
+      - approved
+      - agents
+      properties:
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/PinnedAgent'
+          description: 'The agents of its steps: the pinned versions once approved, else what approving now would pin.'
+        approved:
+          type: boolean
+          description: Whether the agents of this version may use their tools.
     WorkflowView:
       type: object
       required:
