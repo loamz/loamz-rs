@@ -2,9 +2,9 @@
 //!
 //! [`Client`] and [`types`] are generated from `contracts/agents/v1/openapi.yaml`: one
 //! builder method per operation, for example
-//! `client.threads_create().ws("w").body_map(|b| b.agent_id("a")).send().await`.
+//! `client.sessions_create().ws("w").body_map(|b| b.agent_id("a")).send().await`.
 //! What is written by hand is the connection (`Client::connect`, which sets where the
-//! token comes from and which calls are retried), the run event stream and paging.
+//! token comes from and which calls are retried), a conversation's live stream and paging.
 
 // progenitor's `Error` is large and is the error of every generated call.
 #![allow(clippy::result_large_err)]
@@ -18,7 +18,7 @@ mod paging;
 use loamz_core::{Credential, EnvCredential, Session};
 use progenitor_client::{ClientHooks, ClientInfo, OperationInfo};
 
-pub use events::{EventStream, RunEvent};
+pub use events::{LiveEvent, LiveStream};
 pub use generated::{ByteStream, Client, Error, ResponseValue, builder, prelude, types};
 pub use loamz_core::Error as ConnectError;
 

@@ -91,7 +91,7 @@ async fn reads_the_token_file_again_for_every_attempt_and_retries_a_503() {
 async fn a_problem_document_arrives_typed_and_is_not_retried() {
     let calls = Arc::new(AtomicUsize::new(0));
     let mock = Mock::start(Router::new().route(
-        "/api/v1/workspaces/w/threads",
+        "/api/v1/workspaces/w/sessions",
         get({
             let calls = calls.clone();
             move || async move {
@@ -102,7 +102,7 @@ async fn a_problem_document_arrives_typed_and_is_not_retried() {
     ))
     .await;
     let client = Client::connect(&mock.url, StaticCredential::new("t")).unwrap();
-    let error = client.threads_list().ws("w").send().await.unwrap_err();
+    let error = client.sessions_list().ws("w").send().await.unwrap_err();
     let Error::ErrorResponse(response) = error else {
         panic!("expected a problem response, got {error:?}");
     };
@@ -160,7 +160,7 @@ async fn a_429_is_retried_only_when_the_server_says_when() {
 async fn a_message_is_sent_once() {
     let calls = Arc::new(AtomicUsize::new(0));
     let mock = Mock::start(Router::new().route(
-        "/api/v1/workspaces/w/threads/t/messages",
+        "/api/v1/workspaces/w/sessions/t/messages",
         post({
             let calls = calls.clone();
             move || async move {
@@ -171,7 +171,7 @@ async fn a_message_is_sent_once() {
     ))
     .await;
     let client = Client::connect(&mock.url, StaticCredential::new("t")).unwrap();
-    assert!(client.stream_message("w", "t", "hi").await.is_err());
+    assert!(client.chat("w", "t", "hi").await.is_err());
     assert_eq!(calls.load(Ordering::SeqCst), 1);
 }
 
@@ -199,55 +199,120 @@ async fn a_redirect_is_not_followed_and_carries_no_token() {
     assert!(matches!(error, Error::UnexpectedResponse(r) if r.status() == 302));
 }
 
+/// A server-sent event of the conversation's stream.
+fn frame(id: i64, data: &serde_json::Value) -> String {
+    format!("id: {id}\ndata: {data}\n\n")
+}
+
+fn event_stream(body: String) -> Response {
+    ([(header::CONTENT_TYPE, "text/event-stream")], body).into_response()
+}
+
+/// A conversation as `sessions_get` gives it, in this state, with one message.
+fn session(state: &str, live: i64, unread: bool) -> Response {
+    Json(json!({
+        "id": "t", "agent_id": "", "title": "", "created_ms": 1, "updated_ms": 1, "asks": [],
+        "state": state, "live": live,
+        "messages": [{"id": "m1", "role": "user", "text": "hi", "calls": [], "created_ms": 1, "failed": false,
+                      "files": [], "unread": unread}],
+    }))
+    .into_response()
+}
+
+fn accepted() -> Response {
+    (StatusCode::ACCEPTED, Json(json!({"id": "m1", "live": 10}))).into_response()
+}
+
+type After = axum::extract::Query<std::collections::HashMap<String, String>>;
+
+fn after(query: &After) -> i64 {
+    query.get("after").map_or(0, |a| a.parse().unwrap())
+}
+
 #[tokio::test]
-async fn run_events_stream_typed_and_resume_after_the_last_id() {
+async fn live_events_arrive_typed_after_the_last_id_and_unknown_kinds_are_skipped() {
     let mock = Mock::start(Router::new().route(
-        "/api/v1/workspaces/w/threads/t/runs/r/events",
-        get(|axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>| async move {
+        "/api/v1/workspaces/w/sessions/t/live",
+        get(|query: After| async move {
             let all = [
-                (1, r#"{"type":"message.delta","text":"Hel"}"#),
-                (2, r#"{"type":"message.delta","text":"lo"}"#),
-                (3, r#"{"type":"run.completed","text":"Hello","input_tokens":1,"output_tokens":2}"#),
+                (1, json!({"type": "message.delta", "text": "Hel"})),
+                (2, json!({"type": "something.new"})),
+                (3, json!({"type": "message.delta", "text": "lo"})),
             ];
-            let after: i64 = q.get("after").map_or(0, |a| a.parse().unwrap());
-            let body: String = all
-                .iter()
-                .filter(|(id, _)| *id > after)
-                .map(|(id, data)| format!("id: {id}\ndata: {data}\n\n"))
-                .collect();
-            ([(header::CONTENT_TYPE, "text/event-stream")], body)
+            let from = after(&query);
+            let shown = all.iter().filter(|(id, _)| *id > from);
+            event_stream(shown.map(|(id, data)| frame(*id, data)).collect())
         }),
     ))
     .await;
     let client = Client::connect(&mock.url, StaticCredential::new("t")).unwrap();
-    let mut events = client.resume_run("w", "t", "r", Some(1)).await.unwrap();
-    let first = events.next().await.unwrap().unwrap();
-    assert_eq!(first.id, 2);
-    assert!(matches!(first.event, types::StreamEvent::MessageDelta { ref text } if text == "lo"));
-    let last = events.next().await.unwrap().unwrap();
-    assert!(matches!(
-        last.event,
-        types::StreamEvent::RunCompleted { .. }
-    ));
+    let mut events = client.live("w", "t", Some(1)).await.unwrap();
+    let only = events.next().await.unwrap().unwrap();
+    assert_eq!(only.id, 3);
+    assert!(matches!(only.event, types::StreamEvent::MessageDelta { ref text } if text == "lo"));
     assert!(events.next().await.is_none());
 }
 
 #[tokio::test]
-async fn a_stream_that_stops_early_is_an_error() {
-    let mock = Mock::start(Router::new().route(
-        "/api/v1/workspaces/w/threads/t/runs/r/events",
-        get(|| async {
-            (
-                [(header::CONTENT_TYPE, "text/event-stream")],
-                "id: 1\ndata: {\"type\":\"message.delta\",\"text\":\"x\"}\n\n",
-            )
-        }),
-    ))
+async fn a_chat_follows_its_own_answer_across_a_broken_stream() {
+    let mock = Mock::start(
+        Router::new()
+            .route("/api/v1/workspaces/w/sessions/t/messages", post(|| async { accepted() }))
+            .route("/api/v1/workspaces/w/sessions/t", get(|| async { session("working", 13, false) }))
+            .route(
+                "/api/v1/workspaces/w/sessions/t/live",
+                get(|query: After| async move {
+                    let body = match after(&query) {
+                        // What an earlier message led to, then this one, then the connection drops.
+                        10 => [
+                            frame(11, &json!({"type": "run.completed", "text": "earlier", "input_tokens": 1, "output_tokens": 1, "cached_tokens": 0})),
+                            frame(12, &json!({"type": "message.taken", "id": "m1", "text": "hi", "cause": "message", "created_ms": 1, "files": []})),
+                            frame(13, &json!({"type": "message.delta", "text": "Hel"})),
+                        ]
+                        .concat(),
+                        13 => [
+                            frame(14, &json!({"type": "message.delta", "text": "lo"})),
+                            frame(15, &json!({"type": "run.completed", "text": "Hello", "input_tokens": 1, "output_tokens": 1, "cached_tokens": 0})),
+                        ]
+                        .concat(),
+                        other => panic!("after {other}"),
+                    };
+                    event_stream(body)
+                }),
+            ),
+    )
     .await;
     let client = Client::connect(&mock.url, StaticCredential::new("t")).unwrap();
-    let mut events = client.resume_run("w", "t", "r", None).await.unwrap();
-    assert!(events.next().await.unwrap().is_ok());
-    assert!(events.next().await.unwrap().is_err());
+    let events: Vec<_> = client.chat("w", "t", "hi").await.unwrap().collect().await;
+    let ids: Vec<_> = events.iter().map(|e| e.as_ref().unwrap().id).collect();
+    assert_eq!(ids, [12, 13, 14, 15]);
+}
+
+#[tokio::test]
+async fn a_chat_whose_answer_ended_while_away_says_the_conversation_changed() {
+    let mock = Mock::start(
+        Router::new()
+            .route(
+                "/api/v1/workspaces/w/sessions/t/messages",
+                post(|| async { accepted() }),
+            )
+            .route(
+                "/api/v1/workspaces/w/sessions/t",
+                get(|| async { session("idle", 20, false) }),
+            )
+            .route(
+                "/api/v1/workspaces/w/sessions/t/live",
+                get(|| async { event_stream(frame(11, &json!({"type": "session.changed"}))) }),
+            ),
+    )
+    .await;
+    let client = Client::connect(&mock.url, StaticCredential::new("t")).unwrap();
+    let events: Vec<_> = client.chat("w", "t", "hi").await.unwrap().collect().await;
+    let [Ok(last)] = events.as_slice() else {
+        panic!("{events:?}")
+    };
+    assert_eq!(last.id, 20);
+    assert!(matches!(last.event, types::StreamEvent::SessionChanged));
 }
 
 #[tokio::test]
