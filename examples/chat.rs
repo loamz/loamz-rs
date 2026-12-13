@@ -21,15 +21,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
         .unwrap_or_else(|| "Say hello from Loamz.".into());
 
     let client = Client::from_env()?;
-    let thread = client
-        .threads_create()
+    let session = client
+        .sessions_create()
         .ws(&workspace)
         .body_map(|body| body.agent_id(agent))
         .send()
         .await?;
-    let mut events = client
-        .stream_message(&workspace, &thread.id, &prompt)
-        .await?;
+    let mut events = client.chat(&workspace, &session.id, &prompt).await?;
     let mut stdout = io::stdout().lock();
     while let Some(event) = events.next().await {
         match event?.event {
@@ -41,9 +39,13 @@ async fn main() -> Result<(), Box<dyn Error>> {
                 writeln!(stdout)?;
                 return Ok(());
             }
+            StreamEvent::RunWaiting => return Err("the agent waits for a person to decide".into()),
             StreamEvent::RunFailed { reason } => return Err(reason.into()),
+            StreamEvent::SessionChanged => {
+                return Err("the answer ended while the stream was away".into());
+            }
             _ => {}
         }
     }
-    Err("the run ended without a result".into())
+    Err("the stream ended without an answer".into())
 }

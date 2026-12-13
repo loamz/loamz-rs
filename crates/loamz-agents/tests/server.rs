@@ -39,22 +39,14 @@ async fn fake_provider(jwks: serde_json::Value) -> u16 {
     let port = listener.local_addr().unwrap().port();
     let base = format!("http://127.0.0.1:{port}");
     let sse = |data: serde_json::Value| format!("data: {data}\n\n");
-    let chat = move || {
+    // The model's side of the Responses API: "pong", in two pieces.
+    let answer = move || {
         let body = [
-            sse(
-                json!({"id": "c", "object": "chat.completion.chunk", "model": "m",
-                "choices": [{"index": 0, "delta": {"content": "po"}, "finish_reason": null}]}),
-            ),
-            sse(
-                json!({"id": "c", "object": "chat.completion.chunk", "model": "m",
-                "choices": [{"index": 0, "delta": {"content": "ng"}, "finish_reason": null}]}),
-            ),
-            sse(
-                json!({"id": "c", "object": "chat.completion.chunk", "model": "m",
-                "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}],
-                "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}}),
-            ),
-            "data: [DONE]\n\n".to_owned(),
+            sse(json!({"type": "response.output_text.delta", "delta": "po"})),
+            sse(json!({"type": "response.output_text.delta", "delta": "ng"})),
+            sse(json!({"type": "response.completed", "response": {
+                "usage": {"input_tokens": 3, "output_tokens": 2, "input_tokens_details": {"cached_tokens": 0}}
+            }})),
         ]
         .concat();
         async move { ([("content-type", "text/event-stream")], body) }
@@ -68,7 +60,7 @@ async fn fake_provider(jwks: serde_json::Value) -> u16 {
             }),
         )
         .route("/jwks", get(move || async move { Json(jwks) }))
-        .route("/v1/chat/completions", post(chat));
+        .route("/v1/responses", post(answer));
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     port
 }
@@ -234,8 +226,8 @@ async fn a_conversation_end_to_end() {
         .await;
     saved.unwrap();
 
-    let thread = client
-        .threads_create()
+    let session = client
+        .sessions_create()
         .ws(ws)
         .body_map(|b| b.agent_id(agent.id.clone()))
         .send()
@@ -243,35 +235,34 @@ async fn a_conversation_end_to_end() {
         .unwrap()
         .into_inner();
 
-    let mut events = client.stream_message(ws, &thread.id, "ping").await.unwrap();
-    let mut run = None;
-    let mut last = 0;
-    let mut text = String::new();
+    let mut events = client.chat(ws, &session.id, "ping").await.unwrap();
+    let (mut text, mut ids) = (String::new(), Vec::new());
     while let Some(event) = events.next().await {
         let event = event.unwrap();
-        last = event.id;
+        ids.push(event.id);
         match event.event {
-            types::StreamEvent::RunStarted { run_id, .. } => run = Some(run_id),
             types::StreamEvent::MessageDelta { text: piece } => text.push_str(&piece),
             types::StreamEvent::RunCompleted { text: full, .. } => assert_eq!(full, "pong"),
-            other @ types::StreamEvent::RunFailed { .. } => panic!("{other:?}"),
+            other @ (types::StreamEvent::RunFailed { .. } | types::StreamEvent::RunWaiting) => {
+                panic!("{other:?}")
+            }
             _ => {}
         }
     }
     assert_eq!(text, "pong");
+    assert!(ids.windows(2).all(|pair| pair[0] < pair[1]), "{ids:?}");
 
-    // Resume from the first event: the rest arrives, in order.
-    let run = run.unwrap();
-    let mut rest = client
-        .resume_run(ws, &thread.id, &run, Some(1))
+    // The conversation keeps both.
+    let now = client
+        .sessions_get()
+        .ws(ws)
+        .id(&session.id)
+        .send()
         .await
-        .unwrap();
-    let mut seen = Vec::new();
-    while let Some(event) = rest.next().await {
-        seen.push(event.unwrap().id);
-    }
-    assert_eq!(seen.last(), Some(&last));
-    assert!(seen.iter().all(|id| *id > 1));
+        .unwrap()
+        .into_inner();
+    let said: Vec<_> = now.messages.iter().map(|m| m.text.as_str()).collect();
+    assert_eq!(said, ["ping", "pong"]);
 
     // The audit trail pages.
     let entries: Vec<_> = client.audit_entries(ws).collect().await;
@@ -285,7 +276,7 @@ async fn errors_are_problem_documents() {
     let (server, token) = start("ada").await;
     let client = Client::connect(&server.url, StaticCredential::new(token)).unwrap();
     let error = client
-        .threads_list()
+        .sessions_list()
         .ws("nothing")
         .send()
         .await
